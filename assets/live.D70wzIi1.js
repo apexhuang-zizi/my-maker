@@ -1,0 +1,1 @@
+import{aQ as a}from"./index-CiA29yMw.js";function u(u){"function"==typeof u.refreshData&&(u.refreshData(),u.__unsubData||(u.__unsubData=a(()=>u.refreshData())))}function t(a){a.__unsubData&&(a.__unsubData(),a.__unsubData=null)}export{u as f,t as u};

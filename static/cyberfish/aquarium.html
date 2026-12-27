@@ -1,0 +1,2607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>赛博鱼缸鱼群效果（倾斜 & 触摸互动版）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #f8f1e6;
+    color: #0f2239;
+    font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 48px; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+  .sub { margin: 0 0 18px; color: #8c8173; font-size: 13.5px; line-height: 1.6; }
+  .panel {
+    background: #fffbf6;
+    border: 1px solid #e5d8c5;
+    border-radius: 18px;
+    padding: 18px;
+  }
+  .tank-shell {
+    width: 480px;
+    max-width: 100%;
+    margin: 0 auto;
+    transition: transform 0.12s ease-out;
+  }
+  .tank {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 4px solid #0f2239;
+    background: #030e18;
+    box-shadow: 0 14px 32px rgba(15, 34, 57, 0.18);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .hud {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    color: rgba(215, 245, 255, 0.84);
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: 0.06em;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+    transition: opacity 0.25s ease;
+  }
+  .hud.hidden { opacity: 0; }
+  .hud-right { display: flex; gap: 10px; align-items: center; }
+  .hud-warn { color: #ffd166; }
+  .hud-low { color: #ff6b6b; }
+  .status-bar {
+    width: 480px;
+    max-width: 100%;
+    margin: 10px auto 0;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: #f4ebde;
+    color: #5b5043;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+  }
+  .controls {
+    width: 480px;
+    max-width: 100%;
+    margin: 12px auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12.5px;
+    color: #554c42;
+  }
+  .ctrl-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ctrl-group input[type="range"] {
+    width: 92px;
+    accent-color: #0f2239;
+    cursor: pointer;
+  }
+  .mono-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    min-width: 38px;
+    font-size: 12px;
+    color: #0f2239;
+  }
+  button {
+    appearance: none;
+    border: 1px solid #d7c7b0;
+    background: #fff;
+    color: #0f2239;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+  }
+  button:hover { background: #f4eadc; border-color: #bda88a; }
+  button.active { background: #0f2239; color: #fffbf6; border-color: #0f2239; }
+  button.accent { background: #166a85; color: #fff; border-color: #166a85; }
+  button.accent:hover { background: #10556b; }
+  .seg {
+    display: inline-flex;
+    border: 1px solid #d7c7b0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .seg button {
+    border: none;
+    border-radius: 0;
+    padding: 5px 10px;
+  }
+  .seg button + button { border-left: 1px solid #e7dbc9; }
+  .note {
+    width: 480px;
+    max-width: 100%;
+    margin: 12px auto 0;
+    color: #7c7164;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .note code {
+    background: #f2e8da;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: #2f3b4a;
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 14px 10px 32px; }
+    .panel { padding: 12px; }
+    .ctrl-row { justify-content: flex-start; }
+  }
+  /* ---------- 互动屏保模式（Android 屏保 App 用 #saver 打开） ---------- */
+  html.saver, html.saver body { height: 100%; overflow: hidden; background: #020911; }
+  html.saver body { position: fixed; inset: 0; }
+  html.saver .wrap { max-width: none; margin: 0; padding: 0; height: 100%; }
+  html.saver .wrap > h1,
+  html.saver .wrap > .sub,
+  html.saver .status-bar,
+  html.saver .controls,
+  html.saver .note,
+  html.saver .hud { display: none !important; }
+  html.saver .panel { height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  html.saver .tank-shell {
+    position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0;
+    transform: none !important; transition: none;
+  }
+  html.saver .tank {
+    position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto;
+    border: 0; border-radius: 0; cursor: default; box-shadow: none;
+    background: #020911; overflow: hidden;
+  }
+  /* 画布下方接续沙色并渐暗到深海底色，避免方屏底边一刀切 */
+  html.saver .tank::before {
+    content: ''; position: absolute; left: 0; right: 0; top: calc(50% + 50vw - 1px); bottom: 0;
+    background: linear-gradient(180deg, #7c5f3a 0%, #5a4530 9%, #1b2630 36%, #020911 78%);
+    z-index: 0; pointer-events: none;
+  }
+  @media (orientation: landscape) {
+    html.saver .tank::before { top: calc(50% + 50vh - 1px); }
+  }
+  html.saver #scene {
+    position: absolute; left: 0; top: 0; z-index: 1;
+    width: 100vw; height: 100vh;
+    display: block;
+  }
+  /* ---------- 屏保隐藏设置入口：右上角按住 2 秒 → 出现设置按钮 → 设置面板 ---------- */
+  .saver-pill, .saver-gear, .saver-scrim, .saver-panel { display: none; }
+  html.saver .saver-pill.show {
+    display: block; position: fixed; top: 14px; right: 14px; z-index: 65;
+    padding: 8px 14px; border-radius: 999px; pointer-events: none;
+    background: rgba(6, 24, 38, 0.9); border: 1px solid rgba(120, 230, 255, 0.34);
+    color: #cdeeff; font-size: 12.5px; letter-spacing: 0.02em;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  }
+  html.saver .saver-gear.show {
+    display: inline-flex; align-items: center; gap: 6px;
+    position: fixed; top: 12px; right: 12px; z-index: 70;
+    height: 40px; padding: 0 15px 0 11px; margin: 0;
+    border-radius: 999px; border: 1px solid rgba(120, 230, 255, 0.58);
+    background: rgba(7, 26, 40, 0.9); color: #d7f5ff; font-size: 13.5px; line-height: 1;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(60, 200, 255, 0.25);
+    animation: saverPop 0.2s ease-out;
+  }
+  html.saver .saver-gear.show:hover { background: rgba(12, 42, 62, 0.95); border-color: rgba(150, 240, 255, 0.8); color: #fff; }
+  html.saver .saver-gear svg { width: 18px; height: 18px; display: block; }
+  @keyframes saverPop { from { transform: scale(0.72); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  html.saver .saver-scrim.show { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(1, 7, 13, 0.58); }
+  html.saver .saver-panel.show {
+    display: flex; flex-direction: column;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    max-height: 86vh; overflow-y: auto;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: rgba(6, 20, 32, 0.97);
+    border-top: 1px solid rgba(110, 225, 255, 0.3);
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.55);
+    color: #d9f2ff; font-size: 14px; text-align: left;
+    animation: saverSheetIn 0.22s ease-out;
+  }
+  @keyframes saverSheetIn { from { transform: translateY(26px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  html.saver .saver-panel .sp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+  html.saver .saver-panel .sp-title { font-size: 16px; font-weight: 600; letter-spacing: 0.04em; color: #eaf9ff; }
+  html.saver .saver-panel .sp-done {
+    margin: 0; padding: 7px 16px; border: 0; border-radius: 999px;
+    background: linear-gradient(135deg, #1a97c0, #27cfe0); color: #04131c; font-size: 13px; font-weight: 600;
+  }
+  html.saver .saver-panel .sp-done:hover { background: linear-gradient(135deg, #22a9d4, #3fdcf0); border-color: transparent; }
+  html.saver .saver-panel .sp-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 11px 0; border-bottom: 1px solid rgba(110, 200, 240, 0.12);
+  }
+  html.saver .saver-panel .sp-row-col { flex-direction: column; align-items: stretch; gap: 8px; }
+  html.saver .saver-panel .sp-row:last-of-type { border-bottom: 0; }
+  html.saver .saver-panel .sp-label { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; color: #e6f7ff; white-space: nowrap; }
+  html.saver .saver-panel .sp-sub { font-size: 11px; font-weight: 400; color: #7ea4b8; }
+  html.saver .saver-panel .sp-count { display: flex; align-items: center; gap: 8px; }
+  html.saver .saver-panel input[type="range"] { width: 112px; margin: 0; accent-color: #38d6ff; cursor: pointer; }
+  html.saver .saver-panel .sp-step {
+    width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: rgba(20, 48, 68, 0.92); border: 1px solid rgba(110, 225, 255, 0.32);
+    color: #d7f5ff; font-size: 17px; line-height: 1;
+  }
+  html.saver .saver-panel .sp-step:hover { background: rgba(28, 66, 92, 0.95); border-color: rgba(140, 235, 255, 0.6); }
+  html.saver .saver-panel .sp-val { min-width: 24px; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; color: #7fe9ff; }
+  html.saver .saver-panel .sp-themes { display: flex; flex-wrap: wrap; gap: 6px; }
+  html.saver .saver-panel .sp-theme {
+    display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px 6px 7px;
+    border-radius: 999px; background: rgba(15, 38, 55, 0.85); border: 1px solid rgba(110, 200, 240, 0.22);
+    color: #cfe9f7; font-size: 12.5px;
+  }
+  html.saver .saver-panel .sp-theme i { width: 13px; height: 13px; border-radius: 50%; display: inline-block; box-shadow: 0 0 8px rgba(120, 230, 255, 0.35); }
+  html.saver .saver-panel .sp-theme:hover { background: rgba(22, 52, 74, 0.9); border-color: rgba(120, 220, 250, 0.45); }
+  html.saver .saver-panel .sp-theme.active {
+    background: rgba(30, 150, 190, 0.34); border-color: #6fe4ff; color: #fff;
+    box-shadow: inset 0 0 12px rgba(80, 220, 255, 0.22);
+  }
+  html.saver .saver-panel .sp-seg {
+    display: flex; gap: 3px; padding: 3px; border-radius: 12px;
+    background: rgba(10, 30, 44, 0.9); border: 1px solid rgba(110, 200, 240, 0.22);
+  }
+  html.saver .saver-panel .sp-seg button {
+    flex: 1; margin: 0; padding: 8px 6px; border: 0; border-radius: 9px;
+    background: transparent; color: #a9c9da; font-size: 13px;
+  }
+  html.saver .saver-panel .sp-seg button:hover { background: rgba(40, 90, 120, 0.35); color: #e6f7ff; }
+  html.saver .saver-panel .sp-seg button.active {
+    background: linear-gradient(135deg, #1a8fb8, #23c3d9); color: #04131c; font-weight: 600;
+  }
+  html.saver .saver-panel .sp-tip { font-size: 12px; color: #8fb3c6; line-height: 1.5; }
+  html.saver .saver-panel .sp-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; }
+  html.saver .saver-panel .sp-reset {
+    margin: 0; padding: 7px 14px; border-radius: 999px; background: transparent;
+    border: 1px solid rgba(140, 190, 215, 0.4); color: #b7d6e6; font-size: 12.5px;
+  }
+  html.saver .saver-panel .sp-reset:hover { background: rgba(30, 66, 90, 0.5); color: #fff; }
+  html.saver .saver-panel .sp-note { font-size: 11.5px; color: #7d9fb2; line-height: 1.45; text-align: right; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>赛博鱼缸鱼群效果 · 互动升级版</h1>
+    <p class="sub">倾斜感应（水面波荡、鱼群角度自适应、随时间溢水减少） + 触摸交互（聚集停留离开 / 受惊四散）。</p>
+
+    <div class="panel">
+      <div class="tank-shell" id="tankShell">
+        <div class="tank" id="tank" title="单击聚集停留，双击或滑动受惊散开，长按拖动牵引">
+          <canvas id="scene"></canvas>
+          <div class="hud" id="hud">
+            <span>CYBER AQUARIUM</span>
+            <span class="hud-right">
+              <span id="hudTilt">TILT 0°</span>
+              <span id="hudLevel">LVL 100%</span>
+              <span id="count">8 FISH</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <span id="statusText">智能模式：单击聚集停留 · 双击/滑动惊散 · 长按牵引</span>
+        <span class="mono-val" id="sensorBadge">模拟</span>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-row">
+          <div class="ctrl-group">
+            <button id="btnGyro">开启倾斜感应</button>
+            <label for="tiltSlider">倾斜</label>
+            <input id="tiltSlider" type="range" min="-35" max="35" step="1" value="0" />
+            <span class="mono-val" id="tiltVal">0°</span>
+            <button id="btnLevel">回正</button>
+          </div>
+          <button id="btnRefill" class="accent">加水</button>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-group">
+            <span>触摸</span>
+            <div class="seg" id="touchModeSeg">
+              <button data-mode="smart" class="active">智能</button>
+              <button data-mode="gather">聚集</button>
+              <button data-mode="scatter">散开</button>
+            </div>
+          </div>
+          <div class="ctrl-group">
+            <label for="fishCount">鱼数</label>
+            <input id="fishCount" type="range" min="4" max="14" value="8" style="width:68px" />
+            <span class="mono-val" id="fishCountVal" style="min-width:20px">8</span>
+            <button id="btnPause">暂停</button>
+            <button id="btnSpeed" data-mode="1">1×</button>
+            <button id="btnGrid" class="active">网格</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="note">
+        键盘快捷：<code>←</code>/<code>→</code> 倾斜 · <code>0</code> 回正 · <code>R</code> 加水 · <code>Space</code> 暂停。<br />
+        硬件桥接：已暴露 <code>window.CyberFishTank</code>（含 <code>setTilt(deg)</code>、<code>resetTilt()</code>、<code>refill()</code>、<code>triggerTouch(x, y, mode)</code>、<code>setWaterLevel(0..1)</code>、<code>getState()</code>），可直接接入 ESP32 陀螺仪/触摸事件或 WebView JSBridge。
+      </p>
+    </div>
+  </div>
+
+  <!-- 屏保隐藏设置入口：右上角按住 2 秒出现「设置」按钮 → 打开面板（仅 #saver 模式显示） -->
+  <div id="saverHint" class="saver-pill">继续按住右上角打开设置</div>
+  <button id="saverGear" class="saver-gear" type="button" aria-label="打开鱼缸设置">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+    <span>设置</span>
+  </button>
+  <div id="saverScrim" class="saver-scrim"></div>
+  <section id="saverPanel" class="saver-panel" role="dialog" aria-label="鱼缸设置">
+    <div class="sp-head">
+      <div class="sp-title">鱼缸设置</div>
+      <button id="spDone" class="sp-done" type="button">完成</button>
+    </div>
+    <div class="sp-row">
+      <div class="sp-label">鱼的数量<span class="sp-sub">4 – 14 条</span></div>
+      <div class="sp-count">
+        <button id="spCountMinus" class="sp-step" type="button" aria-label="减少一条">−</button>
+        <input id="spCount" type="range" min="4" max="14" step="1" value="12" aria-label="鱼的数量" />
+        <button id="spCountPlus" class="sp-step" type="button" aria-label="增加一条">+</button>
+        <span id="spCountVal" class="sp-val">12</span>
+      </div>
+    </div>
+    <div class="sp-row sp-row-col">
+      <div class="sp-label">鱼的颜色<span class="sp-sub">整缸配色主题</span></div>
+      <div id="spThemes" class="sp-themes"></div>
+    </div>
+    <div class="sp-row sp-row-col">
+      <div class="sp-label">游动速度</div>
+      <div id="spSpeeds" class="sp-seg"></div>
+    </div>
+    <div class="sp-row sp-row-col">
+      <div class="sp-label">触屏互动：聚合 / 散开</div>
+      <div id="spModes" class="sp-seg"></div>
+      <div id="spModeTip" class="sp-tip"></div>
+    </div>
+    <div class="sp-foot">
+      <button id="spReset" class="sp-reset" type="button">恢复默认</button>
+      <span class="sp-note">改动即时生效并自动保存，下次进入屏保仍然有效</span>
+    </div>
+  </section>
+
+<script>
+(() => {
+  // 互动屏保模式：隐藏所有控件，只保留全屏鱼缸画面（Android 屏保 App 用 aquarium.html#saver 打开）
+  const SAVER = /[#?&]saver(?:[=&]|$)/i.test(location.hash) || /[?&]saver(?:[=&]|$)/i.test(location.search);
+  if (SAVER) document.documentElement.classList.add('saver');
+  const tank = document.getElementById('tank');
+  const tankShell = document.getElementById('tankShell');
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const hudEl = document.getElementById('hud');
+  const hudTilt = document.getElementById('hudTilt');
+  const hudLevel = document.getElementById('hudLevel');
+  const countHud = document.getElementById('count');
+  const statusText = document.getElementById('statusText');
+  const sensorBadge = document.getElementById('sensorBadge');
+
+  const btnGyro = document.getElementById('btnGyro');
+  const tiltSlider = document.getElementById('tiltSlider');
+  const tiltVal = document.getElementById('tiltVal');
+  const btnLevel = document.getElementById('btnLevel');
+  const btnRefill = document.getElementById('btnRefill');
+  const touchModeSeg = document.getElementById('touchModeSeg');
+  const sliderCount = document.getElementById('fishCount');
+  const sliderCountVal = document.getElementById('fishCountVal');
+  const btnPause = document.getElementById('btnPause');
+  const btnSpeed = document.getElementById('btnSpeed');
+  const btnGrid = document.getElementById('btnGrid');
+
+  // 屏保隐藏设置 UI 元素（仅 #saver 模式可见；普通网页预览保持隐藏）
+  const saverHint = document.getElementById('saverHint');
+  const saverGear = document.getElementById('saverGear');
+  const saverScrim = document.getElementById('saverScrim');
+  const saverPanel = document.getElementById('saverPanel');
+  const spDone = document.getElementById('spDone');
+  const spReset = document.getElementById('spReset');
+  const spCount = document.getElementById('spCount');
+  const spCountVal = document.getElementById('spCountVal');
+  const spCountMinus = document.getElementById('spCountMinus');
+  const spCountPlus = document.getElementById('spCountPlus');
+  const spThemes = document.getElementById('spThemes');
+  const spSpeeds = document.getElementById('spSpeeds');
+  const spModes = document.getElementById('spModes');
+  const spModeTip = document.getElementById('spModeTip');
+
+  // 屏保模式按手机实际宽高比加高场景（铺满全屏高度）；网页预览仍为 480×480 方形
+  const SAVER_RATIO = (SAVER && window.innerHeight > 0 && window.innerWidth > 0)
+    ? Math.max(1, Math.min(2.6, window.innerHeight / window.innerWidth)) : 1;
+  const W = 480;
+  const H = Math.round(480 * SAVER_RATIO);
+  const SAND_Y = H - 56;       // 沙丘基准线（方形场景 424）
+  const FISH_FLOOR = H - 70;   // 鱼群 / 浮尘活动区下沿（方形场景 410）
+  const GRID_BOTTOM = H - 52;  // 网格下沿（方形场景 428）
+  const RAY_BOTTOM = H - 60;   // 光柱下沿（方形场景 420）
+  const RAY_FADE = H - 95;     // 光柱渐隐末端（方形场景 385）
+  const PLANT_SCALE = Math.max(1, Math.min(1.75, H / 480)); // 高屏把水草等比拉高
+  const FULL_WATER_Y = 44; // 满水时顶部保留一点空气液面，倾斜晃动更清晰
+  const MIN_WATER_LEVEL = 0.16;
+  const DRAIN_START_DEG = 8;
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const degToRad = (d) => (d * Math.PI) / 180;
+
+  let showCyberOverlay = !SAVER; // 屏保模式默认关闭背景网格与向下扫描线，只留鱼缸画面
+  let paused = false;
+  let speedMul = 1.0;
+  let targetFishCount = SAVER ? 12 : 8;
+  let simTime = 0;
+  let touchMode = 'smart'; // 'smart' | 'gather' | 'scatter'
+
+  // 倾斜与水位状态
+  let targetTiltDeg = 0; // 正值：右侧向下倾斜（水往右侧积聚）
+  let waterAngle = 0;    // 当前水面倾角（带弹簧惯性滞后）
+  let waterAngleVel = 0;
+  let prevWaterAngle = 0;
+  let waterLevel = 1.0;  // 0.16 ~ 1.0
+  let yMidEq = FULL_WATER_Y;
+  let isDraining = false;
+  let isRefilling = false;
+  let gyroActive = false;
+  let statusMessage = '智能模式：单击聚集停留 · 双击/滑动惊散 · 长按牵引';
+  let statusOverrideTimer = 0;
+
+  // 1D 耦合弹簧水面波浪
+  const WAVE_N = 33;
+  const waveY = new Float32Array(WAVE_N);
+  const waveV = new Float32Array(WAVE_N);
+
+  // 积水区实时边界（每帧根据倾斜水面与沙丘计算）
+  let poolMinX = 24;
+  let poolMaxX = W - 24;
+  let deepestX = W * 0.5;
+  let maxPoolDepth = H - 120;
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  // 沙丘曲线（底砂、水草根、鹅卵石、面积守恒和鱼下边界统一引用）
+  function sandHeightAt(x) {
+    const cx = clamp(x, 0, W);
+    return SAND_Y + Math.sin(cx * 0.0145 + 0.5) * 6.5 + Math.cos(cx * 0.032 - 0.8) * 3.2;
+  }
+
+  function computeWaterArea(yMid, slope) {
+    const SAMPLES = 24;
+    let area = 0;
+    for (let i = 0; i <= SAMPLES; i++) {
+      const x = (i / SAMPLES) * W;
+      const eqY = Math.max(0, yMid - (x - W * 0.5) * slope);
+      const h = Math.max(0, sandHeightAt(x) - eqY);
+      area += h * (i === 0 || i === SAMPLES ? 0.5 : 1);
+    }
+    return area * (W / SAMPLES);
+  }
+
+  const MAX_WATER_AREA = computeWaterArea(FULL_WATER_Y, 0);
+
+  function solveWaterYMid(level, slope) {
+    const targetArea = MAX_WATER_AREA * clamp(level, MIN_WATER_LEVEL, 1.0);
+    let lo = -320;
+    let hi = H + 10;
+    for (let iter = 0; iter < 16; iter++) {
+      const mid = (lo + hi) * 0.5;
+      if (computeWaterArea(mid, slope) > targetArea) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) * 0.5;
+  }
+
+  function sampleWave(x) {
+    const u = clamp(x / W, 0, 1) * (WAVE_N - 1);
+    const i0 = Math.floor(u);
+    const i1 = Math.min(WAVE_N - 1, i0 + 1);
+    const frac = u - i0;
+    return waveY[i0] * (1 - frac) + waveY[i1] * frac;
+  }
+
+  function injectWave(x, vel) {
+    const idx = Math.round(clamp(x / W, 0, 1) * (WAVE_N - 1));
+    for (let j = -2; j <= 2; j++) {
+      const k = idx + j;
+      if (k >= 0 && k < WAVE_N) {
+        const w = Math.cos((j / 2.6) * Math.PI * 0.5);
+        waveV[k] = clamp(waveV[k] + vel * w, -160, 160);
+      }
+    }
+  }
+
+  function surfaceAt(x) {
+    const slope = Math.tan(waterAngle);
+    const base = yMidEq - (x - W * 0.5) * slope;
+    const ripple = Math.sin(x * 0.032 + simTime * 1.85) * 1.7 + Math.cos(x * 0.017 - simTime * 1.1) * 0.9;
+    return base + sampleWave(x) + ripple;
+  }
+
+  function setStatus(msg, duration = 2.6) {
+    statusMessage = msg;
+    statusOverrideTimer = duration;
+    statusText.textContent = msg;
+  }
+
+  // 4 种赛博观赏鱼配色与形体基因
+  const SPECIES = [
+    {
+      name: 'danio',
+      bh: 0.34, topFrac: 0.45, botFrac: 0.55, p: 0.56, tailR: 0.22, tailLen: 0.44,
+      lenRange: [44, 62], speedRange: [34, 52],
+      bodyTop: '#2466ff', bodyMid: '#18d4ee', bodyBot: '#0e4c7c',
+      finA: 'rgba(240, 91, 184, 0.80)', finB: 'rgba(32, 214, 232, 0.18)',
+      accent: '#63ffff', accent2: '#ffd452', iris: '#8cf6ff',
+      glow: 'rgba(32, 214, 232, 0.22)'
+    },
+    {
+      name: 'koi',
+      bh: 0.50, topFrac: 0.46, botFrac: 0.54, p: 0.50, tailR: 0.24, tailLen: 0.66,
+      lenRange: [48, 68], speedRange: [22, 34],
+      bodyTop: '#ff4d7d', bodyMid: '#f6a6ff', bodyBot: '#392858',
+      finA: 'rgba(41, 224, 208, 0.72)', finB: 'rgba(255, 130, 195, 0.14)',
+      accent: '#ff9d3d', accent2: '#29e0d0', iris: '#ffd9f2',
+      glow: 'rgba(225, 95, 255, 0.22)'
+    },
+    {
+      name: 'angel',
+      bh: 0.70, topFrac: 0.49, botFrac: 0.51, p: 0.64, tailR: 0.19, tailLen: 0.48,
+      lenRange: [38, 54], speedRange: [18, 28],
+      bodyTop: '#ffcb45', bodyMid: '#ff72c4', bodyBot: '#3b4f9e',
+      finA: 'rgba(92, 232, 132, 0.72)', finB: 'rgba(255, 211, 77, 0.14)',
+      accent: '#5ce6ff', accent2: '#ffe57a', iris: '#fff0a6',
+      glow: 'rgba(255, 180, 77, 0.20)'
+    },
+    {
+      name: 'tetra',
+      bh: 0.43, topFrac: 0.46, botFrac: 0.54, p: 0.58, tailR: 0.25, tailLen: 0.60,
+      lenRange: [40, 58], speedRange: [25, 40],
+      bodyTop: '#3eeea4', bodyMid: '#6b7cff', bodyBot: '#1d2d59',
+      finA: 'rgba(229, 111, 255, 0.78)', finB: 'rgba(40, 214, 232, 0.15)',
+      accent: '#ffd857', accent2: '#46ffd8', iris: '#9cffdf',
+      glow: 'rgba(76, 230, 160, 0.22)'
+    }
+  ];
+
+  // ---------- 屏保设置（右上角按住 2 秒打开）：数量 / 颜色 / 速度 / 聚合散开 ----------
+  const SAVER_CFG_KEY = 'mm_saver_cfg_v1';
+  const SAVER_DEFAULT = { fishCount: 12, theme: 'neon', speedPct: 100, touchMode: 'smart' };
+  // 颜色 = 整缸配色主题：对 4 种鱼的所有体色/鳍/斑点做 HSL 色相旋转，保持明暗层次不变
+  const SAVER_THEMES = [
+    { id: 'neon', label: '霓虹', rot: 0, dot: 'linear-gradient(135deg,#18d4ee,#ff5bb8)' },
+    { id: 'flame', label: '烈焰', rot: 155, dot: 'linear-gradient(135deg,#ffb347,#ff4d5e)' },
+    { id: 'aurora', label: '极光', rot: 300, dot: 'linear-gradient(135deg,#4dffb8,#7b6bff)' },
+    { id: 'dream', label: '幻梦', rot: 75, dot: 'linear-gradient(135deg,#ff6bd6,#8d7cff)' },
+    { id: 'ocean', label: '碧海', rot: -40, dot: 'linear-gradient(135deg,#7cf2c0,#5c8dff)' }
+  ];
+  const SAVER_SPEED_OPTS = [
+    { pct: 70, label: '慢 0.7×' },
+    { pct: 100, label: '标准 1×' },
+    { pct: 140, label: '快 1.4×' }
+  ];
+  const SAVER_MODE_OPTS = [
+    { id: 'smart', label: '智能', tip: '智能：单击聚拢停留，双击或滑动惊散，长按牵引' },
+    { id: 'gather', label: '聚合', tip: '聚合：轻点任意位置，鱼群聚拢到指尖停留' },
+    { id: 'scatter', label: '散开', tip: '散开：点击或滑动，惊散鱼群四散逃离' }
+  ];
+  const THEME_COLOR_FIELDS = ['bodyTop', 'bodyMid', 'bodyBot', 'finA', 'finB', 'accent', 'accent2', 'iris', 'glow'];
+  let saverCfg = Object.assign({}, SAVER_DEFAULT);
+  let saverThemeId = SAVER_DEFAULT.theme;
+  const themedSpeciesCache = new Map();
+
+  function shiftHue(str, deg) {
+    if (!deg || typeof str !== 'string') return str;
+    const rotate = (r, g, b) => {
+      const rn = r / 255, gn = g / 255, bn = b / 255;
+      const mx = Math.max(rn, gn, bn), mn = Math.min(rn, gn, bn);
+      const l = (mx + mn) / 2;
+      let h = 0, s = 0;
+      if (mx !== mn) {
+        const d = mx - mn;
+        s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        if (mx === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+        else if (mx === gn) h = (bn - rn) / d + 2;
+        else h = (rn - gn) / d + 4;
+        h *= 60;
+      }
+      h = (h + deg) % 360;
+      if (h < 0) h += 360;
+      if (s === 0) return [Math.round(l * 255), Math.round(l * 255), Math.round(l * 255)];
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      const hk = h / 360;
+      const ch = (t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      return [Math.round(ch(hk + 1 / 3) * 255), Math.round(ch(hk) * 255), Math.round(ch(hk - 1 / 3) * 255)];
+    };
+    if (str.charAt(0) === '#') {
+      const r = parseInt(str.slice(1, 3), 16), g = parseInt(str.slice(3, 5), 16), b = parseInt(str.slice(5, 7), 16);
+      const c = rotate(r, g, b);
+      return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+    }
+    const m = /^rgba?\(([^)]+)\)$/i.exec(str);
+    if (m) {
+      const p = m[1].split(',').map((v) => parseFloat(v));
+      const c = rotate(p[0], p[1], p[2]);
+      return p.length > 3 ? `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${p[3]})` : `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+    }
+    return str;
+  }
+
+  function speciesFor(spIdx) {
+    const theme = SAVER_THEMES.find((t) => t.id === saverThemeId) || SAVER_THEMES[0];
+    if (!SAVER || !theme.rot) return SPECIES[spIdx];
+    const key = theme.id + ':' + spIdx;
+    if (!themedSpeciesCache.has(key)) {
+      const base = SPECIES[spIdx];
+      const out = Object.assign({}, base);
+      THEME_COLOR_FIELDS.forEach((k) => {
+        if (typeof base[k] === 'string') out[k] = shiftHue(base[k], theme.rot);
+      });
+      themedSpeciesCache.set(key, out);
+    }
+    return themedSpeciesCache.get(key);
+  }
+
+  function normalizeSaverCfg(raw) {
+    const c = Object.assign({}, SAVER_DEFAULT, raw || {});
+    c.fishCount = clamp(parseInt(c.fishCount, 10) || SAVER_DEFAULT.fishCount, 4, 14);
+    if (!SAVER_THEMES.some((t) => t.id === c.theme)) c.theme = SAVER_DEFAULT.theme;
+    c.speedPct = Number(c.speedPct);
+    if (!SAVER_SPEED_OPTS.some((s) => s.pct === c.speedPct)) c.speedPct = SAVER_DEFAULT.speedPct;
+    if (!SAVER_MODE_OPTS.some((m) => m.id === c.touchMode)) c.touchMode = SAVER_DEFAULT.touchMode;
+    return c;
+  }
+
+  function saveSaverCfg() {
+    if (!SAVER) return;
+    try { localStorage.setItem(SAVER_CFG_KEY, JSON.stringify(saverCfg)); } catch (err) { /* 存储不可用时仅本次生效 */ }
+  }
+
+  function syncSaverPanel() {
+    if (!spCount) return;
+    spCount.value = String(saverCfg.fishCount);
+    spCountVal.textContent = String(saverCfg.fishCount);
+    spThemes.querySelectorAll('.sp-theme').forEach((b) => b.classList.toggle('active', b.dataset.theme === saverCfg.theme));
+    spSpeeds.querySelectorAll('button').forEach((b) => b.classList.toggle('active', Number(b.dataset.pct) === saverCfg.speedPct));
+    spModes.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === saverCfg.touchMode));
+    const opt = SAVER_MODE_OPTS.find((m) => m.id === saverCfg.touchMode) || SAVER_MODE_OPTS[0];
+    spModeTip.textContent = opt.tip;
+  }
+
+  function applySaverCfg(save) {
+    if (!SAVER) return;
+    const cfg = saverCfg;
+    targetFishCount = cfg.fishCount;
+    if (sliderCount) {
+      sliderCount.value = String(cfg.fishCount);
+      sliderCountVal.textContent = String(cfg.fishCount);
+    }
+    saverThemeId = cfg.theme;
+    fishList.forEach((f) => { f.sp = speciesFor(f.spIdx); });
+    speedMul = cfg.speedPct / 100;
+    const sIdx = speedModes.findIndex((m) => Math.round(m.val * 100) === cfg.speedPct);
+    if (sIdx >= 0) {
+      btnSpeed.dataset.mode = String(sIdx);
+      btnSpeed.textContent = speedModes[sIdx].label;
+    }
+    touchMode = cfg.touchMode;
+    touchModeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === touchMode));
+    syncFishPool();
+    syncSaverPanel();
+    if (save) saveSaverCfg();
+  }
+
+  function loadSaverCfg() {
+    if (!SAVER) return;
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SAVER_CFG_KEY) || 'null'); } catch (err) { raw = null; }
+    saverCfg = normalizeSaverCfg(raw);
+    applySaverCfg(false);
+  }
+
+  function buildSaverPanelUI() {
+    if (!spThemes) return;
+    SAVER_THEMES.forEach((t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sp-theme';
+      b.dataset.theme = t.id;
+      const dot = document.createElement('i');
+      dot.style.background = t.dot;
+      b.appendChild(dot);
+      b.appendChild(document.createTextNode(t.label));
+      b.addEventListener('click', () => {
+        if (!SAVER) return;
+        saverCfg.theme = t.id;
+        applySaverCfg(true);
+      });
+      spThemes.appendChild(b);
+    });
+    SAVER_SPEED_OPTS.forEach((s) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.pct = String(s.pct);
+      b.textContent = s.label;
+      b.addEventListener('click', () => {
+        if (!SAVER) return;
+        saverCfg.speedPct = s.pct;
+        applySaverCfg(true);
+      });
+      spSpeeds.appendChild(b);
+    });
+    SAVER_MODE_OPTS.forEach((m) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.mode = m.id;
+      b.textContent = m.label;
+      b.addEventListener('click', () => {
+        if (!SAVER) return;
+        saverCfg.touchMode = m.id;
+        applySaverCfg(true);
+      });
+      spModes.appendChild(b);
+    });
+  }
+
+  // ---------- 右上角热区：按住 2 秒出现设置按钮 ----------
+  const CORNER_ZONE = 88;         // 右上角 88px 见方热区（CSS 像素，与左上角退出热区同尺寸）
+  const SETTINGS_HOLD_MS = 2000;  // 按满 2 秒才出现设置按钮
+  const CORNER_HINT_MS = 600;     // 按住 0.6 秒后先给提示
+  const GEAR_AUTO_HIDE_MS = 8000; // 设置按钮出现后无人理会在 8 秒后自动收起
+  let cornerHold = null;
+  let gearHideTimer = null;
+
+  function isCornerPoint(clientX, clientY) {
+    return SAVER && clientX >= window.innerWidth - CORNER_ZONE && clientY <= CORNER_ZONE;
+  }
+  function hideGear() {
+    clearTimeout(gearHideTimer);
+    if (saverGear) saverGear.classList.remove('show');
+  }
+  function showGear() {
+    if (!saverGear) return;
+    if (saverHint) saverHint.classList.remove('show');
+    saverGear.classList.add('show');
+    clearTimeout(gearHideTimer);
+    gearHideTimer = setTimeout(() => {
+      if (saverPanel && !saverPanel.classList.contains('show')) hideGear();
+    }, GEAR_AUTO_HIDE_MS);
+  }
+  function cancelCornerHold() {
+    if (!cornerHold) return;
+    clearTimeout(cornerHold.hintTimer);
+    clearTimeout(cornerHold.fireTimer);
+    cornerHold = null;
+    if (saverHint) saverHint.classList.remove('show');
+  }
+  function showSaverPanel() {
+    if (!SAVER || !saverPanel) return;
+    syncSaverPanel();
+    clearTimeout(gearHideTimer);
+    saverScrim.classList.add('show');
+    saverPanel.classList.add('show');
+  }
+  function hideSaverPanel() {
+    if (!saverPanel) return;
+    saverScrim.classList.remove('show');
+    saverPanel.classList.remove('show');
+    hideGear();
+  }
+
+  function bindSaverEvents() {
+    if (!saverGear) return;
+    buildSaverPanelUI();
+    saverGear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showSaverPanel();
+    });
+    saverScrim.addEventListener('click', () => hideSaverPanel());
+    spDone.addEventListener('click', () => hideSaverPanel());
+    spReset.addEventListener('click', () => {
+      saverCfg = Object.assign({}, SAVER_DEFAULT);
+      applySaverCfg(true);
+    });
+    spCount.addEventListener('input', () => {
+      saverCfg.fishCount = clamp(parseInt(spCount.value, 10) || SAVER_DEFAULT.fishCount, 4, 14);
+      applySaverCfg(true);
+    });
+    spCountMinus.addEventListener('click', () => {
+      saverCfg.fishCount = clamp(saverCfg.fishCount - 1, 4, 14);
+      applySaverCfg(true);
+    });
+    spCountPlus.addEventListener('click', () => {
+      saverCfg.fishCount = clamp(saverCfg.fishCount + 1, 4, 14);
+      applySaverCfg(true);
+    });
+  }
+
+  // ---------- 场景静态元素 ----------
+  const plants = [];
+  function initPlants() {
+    plants.length = 0;
+    const layout = [
+      { x: 26, h: 122, back: true }, { x: 64, h: 98, back: true },
+      { x: 112, h: 136, back: true }, { x: 162, h: 86, back: true },
+      { x: 316, h: 92, back: true }, { x: 368, h: 134, back: true },
+      { x: 416, h: 108, back: true }, { x: 454, h: 128, back: true },
+      { x: 44, h: 96, back: false }, { x: 88, h: 72, back: false },
+      { x: 144, h: 68, back: false }, { x: 344, h: 76, back: false },
+      { x: 394, h: 94, back: false }, { x: 438, h: 74, back: false }
+    ];
+    layout.forEach((p, idx) => {
+      plants.push({
+        x: p.x + rnd(-4, 4),
+        h: (p.h + rnd(-10, 10)) * PLANT_SCALE,
+        back: p.back,
+        phase: rnd(0, Math.PI * 2),
+        freq: rnd(0.85, 1.35),
+        sway: p.back ? rnd(8, 13) : rnd(10, 17),
+        blades: Math.floor(rnd(2, 4)),
+        idx
+      });
+    });
+  }
+
+  const stones = [];
+  function initStones() {
+    stones.length = 0;
+    for (let i = 0; i < 24; i++) {
+      const x = rnd(14, W - 14);
+      const sy = sandHeightAt(x);
+      const y = sy + rnd(6, 40);
+      stones.push({
+        x, y,
+        rx: rnd(5, 12),
+        ry: rnd(3, 6.2),
+        shade: Math.random() > 0.55 ? '#6d6255' : (Math.random() > 0.45 ? '#8e7c64' : '#a38d6f'),
+        rot: rnd(-0.22, 0.22)
+      });
+    }
+    stones.sort((a, b) => a.y - b.y);
+  }
+
+  const specks = Array.from({ length: 65 }, () => {
+    const x = rnd(0, W);
+    return { x, y: sandHeightAt(x) + rnd(4, 52), r: rnd(0.7, 1.8), a: rnd(0.10, 0.26) };
+  });
+
+  const motes = Array.from({ length: SAVER ? 36 : 24 }, () => ({
+    x: rnd(0, W), y: rnd(FULL_WATER_Y + 10, FISH_FLOOR),
+    r: rnd(0.8, 1.9), vx: rnd(-5, 6), vy: rnd(-4, -1),
+    phase: rnd(0, Math.PI * 2), alpha: rnd(0.12, 0.38)
+  }));
+
+  const bubbles = Array.from({ length: SAVER ? 28 : 20 }, (_, i) => spawnBubble(true, i));
+  function spawnBubble(initial = false, idx = 0) {
+    const anchor = idx % 3 === 0 ? 74 : (idx % 3 === 1 ? 404 : rnd(24, W - 24));
+    const baseX = clamp(anchor + rnd(-20, 20), 18, W - 18);
+    const startY = sandHeightAt(baseX) - 2;
+    const topY = Math.min(startY - 8, Math.max(8, surfaceAt(baseX) + 8));
+    return {
+      baseX,
+      x: baseX,
+      y: initial ? rnd(topY, startY) : startY,
+      r: rnd(1.8, 4.2),
+      speed: rnd(26, 52) * (H / 480),
+      wobbleAmp: rnd(3, 8.5),
+      wobbleFreq: rnd(1.8, 3.3),
+      phase: rnd(0, Math.PI * 2),
+      temp: false
+    };
+  }
+
+  const rays = [
+    { x: 78, w: 64, phase: 0.2, speed: 0.28 },
+    { x: 186, w: 88, phase: 1.9, speed: 0.22 },
+    { x: 304, w: 72, phase: 3.6, speed: 0.25 },
+    { x: 406, w: 58, phase: 5.1, speed: 0.31 }
+  ];
+
+  const ripples = [];
+  function addRipple(x, y, maxR = 46, alpha = 0.55, color = '130, 235, 250', lineW = 1.35) {
+    ripples.push({ x, y, r: 4, maxR, alpha, color, lineW });
+  }
+
+  const overflowDrops = [];
+  let dropSpawnAcc = 0;
+
+  // 触摸吸引光点（聚集停留几秒后再淡出离开）
+  const lure = {
+    active: false,
+    holding: false,
+    x: W * 0.5,
+    y: H * 0.5,
+    age: 0,
+    maxAge: 5.2,
+    alpha: 0
+  };
+
+  // ---------- 鱼群 ----------
+  let fishList = [];
+
+  function createFish(initial = false) {
+    const spIdx = Math.floor(Math.random() * SPECIES.length);
+    const sp = speciesFor(spIdx);
+    const depth = rnd(0.45, 1.0);
+    const L = rnd(sp.lenRange[0], sp.lenRange[1]) * lerp(0.72, 1.08, depth);
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    const baseSpeed = rnd(sp.speedRange[0], sp.speedRange[1]) * lerp(0.72, 1.08, depth);
+    const margin = L * 1.45;
+    const x = initial ? rnd(40, W - 40) : (dir === 1 ? -margin : W + margin);
+    const surf = Math.max(20, surfaceAt(clamp(x, 0, W)));
+    const yMin = surf + 28;
+    const yMax = Math.max(yMin + 10, sandHeightAt(clamp(x, 0, W)) - 30);
+    const y = rnd(yMin, yMax);
+
+    return {
+      spIdx, sp, depth, L,
+      dir,
+      faceScale: dir,
+      x, y,
+      vx: dir * baseSpeed,
+      vy: 0,
+      baseSpeed,
+      targetY: clamp(y + rnd(-55, 55), yMin, yMax),
+      pitch: 0,
+      phase: rnd(0, Math.PI * 2),
+      finPhase: rnd(0, Math.PI * 2),
+      wanderTimer: rnd(1.8, 4.5),
+      turnCooldown: rnd(6, 14),
+      waitTimer: 0,
+      boostTimer: 0,
+      mode: 'cruise', // 'cruise' | 'gather' | 'scatter' | 'leave'
+      modeTimer: 0,
+      orbitAngle: rnd(0, Math.PI * 2),
+      orbitRadius: rnd(20, 58),
+      orbitSpeed: (Math.random() > 0.5 ? 1 : -1) * rnd(0.65, 1.35),
+      seed: Math.random() * 100
+    };
+  }
+
+  function resetFishOffscreen(f) {
+    const next = createFish(false);
+    Object.assign(f, next, { waitTimer: rnd(0.25, 1.3) });
+  }
+
+  function syncFishPool() {
+    while (fishList.length < targetFishCount) {
+      fishList.push(createFish(true));
+    }
+    if (fishList.length > targetFishCount) {
+      fishList.length = targetFishCount;
+    }
+    countHud.textContent = `${fishList.length} FISH`;
+  }
+
+  // ---------- 触摸响应动作 ----------
+  function clampPointToWater(x, y) {
+    const cx = clamp(x, 18, W - 18);
+    const sTop = Math.max(10, surfaceAt(cx) + 18);
+    const sBot = sandHeightAt(cx) - 22;
+    if (sTop >= sBot) {
+      const dx = clamp(deepestX, 24, W - 24);
+      return { x: dx, y: (surfaceAt(dx) + sandHeightAt(dx)) * 0.5 };
+    }
+    return { x: cx, y: clamp(y, sTop, sBot) };
+  }
+
+  function triggerGather(rawX, rawY, isHolding = false) {
+    const pt = clampPointToWater(rawX, rawY);
+    const wasAbove = rawY < surfaceAt(rawX);
+    if (wasAbove) {
+      injectWave(rawX, 55);
+      addRipple(clamp(rawX, 16, W - 16), clamp(surfaceAt(rawX), 4, H), 34, 0.55, '165, 245, 255', 1.5);
+    }
+
+    lure.active = true;
+    lure.holding = isHolding;
+    lure.x = pt.x;
+    lure.y = pt.y;
+    lure.age = 0;
+    lure.maxAge = 5.4;
+    lure.alpha = 1;
+
+    addRipple(pt.x, pt.y, 44, 0.68, '255, 224, 128', 1.8);
+    injectWave(pt.x, -18);
+
+    const spreadFactor = maxPoolDepth < 110 ? 0.6 : 1.0;
+    fishList.forEach((f, i) => {
+      if (f.waitTimer > 0) {
+        f.waitTimer = 0;
+        f.x = f.dir === 1 ? -f.L * 0.4 : W + f.L * 0.4;
+      }
+      f.mode = 'gather';
+      // 停留时间错开 3.8 ~ 6.2 秒，避免同时整齐划一散开
+      f.modeTimer = 3.8 + rnd(0, 2.4);
+      f.orbitAngle = (i / Math.max(1, fishList.length)) * Math.PI * 2 + rnd(-0.4, 0.4);
+      f.orbitRadius = rnd(20, 62) * spreadFactor;
+      f.boostTimer = 0.25;
+    });
+
+    if (!isHolding) {
+      setStatus('光点召唤：小鱼聚集停留 4–6 秒后自动散开', 2.8);
+    }
+  }
+
+  function triggerScatter(rawX, rawY, strength = 1.0) {
+    lure.active = false;
+    lure.holding = false;
+
+    const x = clamp(rawX, 10, W - 10);
+    const y = clamp(rawY, 10, H - 10);
+
+    addRipple(x, y, 88 * strength, 0.85, '175, 245, 255', 2.2);
+    addRipple(x, y, 52 * strength, 0.70, '255, 255, 255', 1.4);
+    injectWave(x, 75 * strength);
+
+    for (let i = 0; i < 6; i++) {
+      bubbles.push({
+        baseX: x + rnd(-16, 16),
+        x: x + rnd(-16, 16),
+        y: clamp(y + rnd(-12, 12), Math.max(8, surfaceAt(x) + 10), sandHeightAt(x) - 6),
+        r: rnd(1.4, 3.2),
+        speed: rnd(48, 86),
+        wobbleAmp: rnd(3, 8),
+        wobbleFreq: rnd(3.0, 5.2),
+        phase: rnd(0, Math.PI * 2),
+        temp: true
+      });
+    }
+
+    fishList.forEach((f) => {
+      if (f.waitTimer > 0) return;
+      const dx = f.x - x;
+      const dy = f.y - y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 260) {
+        const push = clamp(1 - dist / 280, 0.25, 1.0) * strength;
+        const angle = Math.atan2(dy || rnd(-1, 1), dx || rnd(-1, 1));
+        f.mode = 'scatter';
+        f.modeTimer = 1.05 + rnd(0.25, 0.85) * push;
+        f.boostTimer = 1.15 + push * 0.65;
+        f.dir = Math.cos(angle) >= 0 ? 1 : -1;
+        f.vx += Math.cos(angle) * (82 + 78 * push);
+        f.vy += Math.sin(angle) * (64 + 62 * push);
+        f.targetY = clamp(f.y + Math.sin(angle) * 85, surfaceAt(f.x) + 24, sandHeightAt(f.x) - 24);
+        f.turnCooldown = 4.5;
+      }
+    });
+
+    setStatus('受惊散开！小鱼加速逃离触摸点', 2.0);
+  }
+
+  function pointerToTank(e) {
+    // 屏保模式整屏都是触摸区，按实际画布（居中等比）换算，边缘外点击夹到场景边界
+    const rect = (SAVER ? canvas : tank).getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * W;
+    const y = ((e.clientY - rect.top) / rect.height) * H;
+    if (SAVER) return { x: clamp(x, 10, W - 10), y: clamp(y, 10, H - 10) };
+    return { x, y };
+  }
+
+  let pointerDown = false;
+  let holdTimer = null;
+  let holdActivated = false;
+  let startPt = { x: 0, y: 0 };
+  let lastPt = { x: 0, y: 0 };
+  let startTs = 0;
+  let didSwipe = false;
+  let lastTapTs = 0;
+  let lastTapPt = { x: 0, y: 0 };
+  let lastSwipeScatterTs = 0;
+
+  tank.addEventListener('pointerdown', (e) => {
+    tank.setPointerCapture?.(e.pointerId);
+    // 屏保：右上角 88px 见方是隐藏设置热区，按住 2 秒出现「设置」按钮；此手势不触发鱼群互动
+    if (SAVER && isCornerPoint(e.clientX, e.clientY)) {
+      cancelCornerHold();
+      pointerDown = false;
+      holdActivated = false;
+      clearTimeout(holdTimer);
+      const hold = {
+        pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false, fired: false, startTs: performance.now(),
+        hintTimer: null, fireTimer: null
+      };
+      hold.hintTimer = setTimeout(() => {
+        if (cornerHold === hold && !hold.fired && saverHint) saverHint.classList.add('show');
+      }, CORNER_HINT_MS);
+      hold.fireTimer = setTimeout(() => {
+        if (cornerHold !== hold || hold.moved) return;
+        hold.fired = true;
+        showGear();
+      }, SETTINGS_HOLD_MS);
+      cornerHold = hold;
+      return;
+    }
+    if (cornerHold) {
+      cancelCornerHold();
+      return;
+    }
+    const pt = pointerToTank(e);
+    pointerDown = true;
+    holdActivated = false;
+    didSwipe = false;
+    startPt = pt;
+    lastPt = pt;
+    startTs = performance.now();
+
+    if (touchMode === 'scatter') {
+      triggerScatter(pt.x, pt.y, 1.0);
+      return;
+    }
+
+    // 长按 > 280ms 进入持续牵引聚集
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      if (!pointerDown || didSwipe) return;
+      holdActivated = true;
+      triggerGather(lastPt.x, lastPt.y, true);
+      setStatus('长按牵引：小鱼正在跟随手指聚集', 2.0);
+    }, 280);
+  });
+
+  tank.addEventListener('pointermove', (e) => {
+    if (cornerHold) {
+      if (e.pointerId === cornerHold.pointerId &&
+          Math.hypot(e.clientX - cornerHold.x, e.clientY - cornerHold.y) > 14) {
+        cornerHold.moved = true;
+        cancelCornerHold();
+      }
+      return;
+    }
+    if (!pointerDown) return;
+    const pt = pointerToTank(e);
+    const stepDist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
+    const totalDist = Math.hypot(pt.x - startPt.x, pt.y - startPt.y);
+
+    if (holdActivated) {
+      const clamped = clampPointToWater(pt.x, pt.y);
+      lure.x = clamped.x;
+      lure.y = clamped.y;
+      lure.holding = true;
+      lure.age = 0;
+      lure.alpha = 1;
+      if (stepDist > 12) injectWave(clamped.x, 12);
+      lastPt = pt;
+      return;
+    }
+
+    if (touchMode === 'smart' || touchMode === 'scatter') {
+      if (totalDist > 22 && stepDist > 9) {
+        didSwipe = true;
+        clearTimeout(holdTimer);
+        const now = performance.now();
+        if (now - lastSwipeScatterTs > 130) {
+          lastSwipeScatterTs = now;
+          triggerScatter(pt.x, pt.y, 0.78);
+        }
+      }
+    }
+    lastPt = pt;
+  });
+
+  function endPointer(cancelled = false) {
+    // 屏保右上角设置热区的手势在这里收尾（不进入普通鱼群互动）
+    if (cornerHold) {
+      const hold = cornerHold;
+      const elapsed = performance.now() - hold.startTs;
+      const fired = hold.fired;
+      const moved = hold.moved;
+      cancelCornerHold();
+      pointerDown = false;
+      // 没按满 2 秒就松手（轻点右上角）：照常给一次普通互动反应
+      if (!cancelled && !fired && !moved && elapsed < 450) {
+        const pt = pointerToTank({ clientX: hold.x, clientY: hold.y });
+        if (touchMode === 'scatter') triggerScatter(pt.x, pt.y, 1.0);
+        else triggerGather(pt.x, pt.y, false);
+      }
+      return;
+    }
+    if (!pointerDown) return;
+    pointerDown = false;
+    clearTimeout(holdTimer);
+
+    if (holdActivated) {
+      holdActivated = false;
+      lure.holding = false;
+      lure.age = 0;
+      lure.maxAge = 4.6;
+      fishList.forEach((f) => {
+        if (f.mode === 'gather') f.modeTimer = 3.2 + rnd(0, 2.2);
+      });
+      setStatus('松开牵引：鱼群将停留数秒后再自然离开', 2.8);
+      return;
+    }
+
+    const elapsed = performance.now() - startTs;
+    if (!didSwipe && elapsed < 300) {
+      if (touchMode === 'gather') {
+        triggerGather(startPt.x, startPt.y, false);
+      } else if (touchMode === 'smart') {
+        const now = performance.now();
+        const closeToPrev = Math.hypot(startPt.x - lastTapPt.x, startPt.y - lastTapPt.y) < 48;
+        if (now - lastTapTs < 340 && closeToPrev) {
+          lastTapTs = 0;
+          triggerScatter(startPt.x, startPt.y, 1.1);
+        } else {
+          lastTapTs = now;
+          lastTapPt = startPt;
+          triggerGather(startPt.x, startPt.y, false);
+        }
+      }
+    }
+  }
+
+  tank.addEventListener('pointerup', () => endPointer(false));
+  tank.addEventListener('pointercancel', () => endPointer(true));
+
+  // ---------- 物理与场景更新 ----------
+  function recomputePoolMetrics() {
+    let minX = W;
+    let maxX = 0;
+    let bestD = -1;
+    let bestX = W * 0.5;
+    for (let x = 14; x <= W - 14; x += 6) {
+      const d = sandHeightAt(x) - surfaceAt(x);
+      if (d > bestD) {
+        bestD = d;
+        bestX = x;
+      }
+      if (d >= 26) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+    }
+    maxPoolDepth = Math.max(20, bestD);
+    deepestX = bestX;
+    if (maxX - minX < 64) {
+      poolMinX = clamp(bestX - 38, 14, W - 90);
+      poolMaxX = clamp(bestX + 38, 90, W - 14);
+    } else {
+      poolMinX = minX;
+      poolMaxX = maxX;
+    }
+  }
+
+  function update(dt) {
+    const sdt = dt * speedMul;
+    simTime += sdt;
+
+    if (statusOverrideTimer > 0) {
+      statusOverrideTimer -= dt;
+      if (statusOverrideTimer <= 0) {
+        const modeHint = touchMode === 'smart'
+          ? '智能模式：单击聚集停留 · 双击/滑动惊散 · 长按牵引'
+          : (touchMode === 'gather' ? '聚集模式：轻点任意位置召唤鱼群停留' : '散开模式：点击或滑动惊扰小鱼四散');
+        statusText.textContent = isDraining
+          ? '倾斜溢水中：水位随时间逐渐下降（回正停止 / 点击加水补满）'
+          : (waterLevel <= MIN_WATER_LEVEL + 0.01 ? '水位已到安全下限 · 点击「加水」补满鱼缸' : modeHint);
+      }
+    }
+
+    // 1. 水面倾角弹簧阻尼 + 晃动激励
+    prevWaterAngle = waterAngle;
+    const eqAngle = degToRad(clamp(targetTiltDeg, -36, 36));
+    const angForce = (eqAngle - waterAngle) * 24 - waterAngleVel * 4.2;
+    waterAngleVel += angForce * sdt;
+    waterAngle = clamp(waterAngle + waterAngleVel * sdt, -0.66, 0.66);
+    const angVel = (waterAngle - prevWaterAngle) / Math.max(sdt, 0.004);
+
+    // 缸体外框轻微视觉跟随（桌面端有更直观的倾角反馈）
+    const visualLean = clamp(targetTiltDeg * 0.085, -3.0, 3.0);
+    if (!SAVER) tankShell.style.transform = `rotate(${visualLean.toFixed(2)}deg)`;
+
+    // 2. 倾斜溢水导致积水随时间减少
+    const absTilt = Math.abs(targetTiltDeg);
+    if (isRefilling && SAVER && absTilt >= 4) isRefilling = false;
+    if (isRefilling) {
+      isDraining = false;
+      waterLevel = Math.min(1.0, waterLevel + (SAVER ? 0.09 : 0.36) * dt);
+      injectWave(145, Math.sin(simTime * 19) * 32);
+      if (Math.random() < 0.7) {
+        bubbles.push({
+          baseX: 145 + rnd(-12, 12),
+          x: 145 + rnd(-12, 12),
+          y: Math.max(12, surfaceAt(145) + 6),
+          r: rnd(1.5, 3.5),
+          speed: rnd(38, 68),
+          wobbleAmp: rnd(2, 6),
+          wobbleFreq: rnd(3, 5),
+          phase: rnd(0, Math.PI * 2),
+          temp: true
+        });
+      }
+      if (waterLevel >= 1.0) {
+        isRefilling = false;
+        setStatus('已补满水位', 1.8);
+      }
+    } else if (absTilt >= DRAIN_START_DEG && waterLevel > MIN_WATER_LEVEL) {
+      isDraining = true;
+      const slopeNow = Math.tan(waterAngle);
+      const lowEdgeX = waterAngle >= 0 ? W : 0;
+      const lowSurfY = yMidEq - (lowEdgeX - W * 0.5) * slopeNow;
+      const rimBonus = lowSurfY < 16 ? 0.026 : 0;
+      const drainRate = 0.011 + ((absTilt - DRAIN_START_DEG) / 27) * 0.038 + rimBonus;
+      waterLevel = Math.max(MIN_WATER_LEVEL, waterLevel - drainRate * dt);
+
+      // 在倾斜更深的一侧生成溢出水滴流下
+      dropSpawnAcc += dt * (8 + absTilt * 0.45);
+      while (dropSpawnAcc >= 1) {
+        dropSpawnAcc -= 1;
+        const side = waterAngle >= 0 ? 1 : -1;
+        const sx = side === 1 ? W - 4 : 4;
+        const sy = clamp(surfaceAt(sx), 4, H * 0.6);
+        overflowDrops.push({
+          x: sx + rnd(-2, 2),
+          y: sy,
+          vx: -side * rnd(2, 12),
+          vy: rnd(35, 95),
+          r: rnd(1.8, 3.8),
+          alpha: rnd(0.55, 0.9)
+        });
+      }
+      if (waterLevel <= MIN_WATER_LEVEL + 0.002) {
+        isDraining = false;
+        setStatus('水位降至最低保护浅水区 · 点击「加水」恢复', 3.0);
+      }
+    } else {
+      isDraining = false;
+      // 屏保模式没有「加水」按钮：回正后自动缓慢补水到满
+      if (SAVER && absTilt < 4 && waterLevel < 0.995) isRefilling = true;
+    }
+
+    // 3. 面积守恒更新平衡面高度
+    yMidEq = solveWaterYMid(waterLevel, Math.tan(waterAngle));
+
+    // 4. 1D 耦合波浪更新（2 个子步确保绝对稳定）
+    const subDt = Math.min(sdt, 0.032) * 0.5;
+    for (let s = 0; s < 2; s++) {
+      for (let i = 0; i < WAVE_N; i++) {
+        const u = i / (WAVE_N - 1);
+        const tiltForce = (u - 0.5) * angVel * -220;
+        let f = -18.5 * waveY[i] + tiltForce;
+        if (i > 0) f += 40 * (waveY[i - 1] - waveY[i]);
+        if (i < WAVE_N - 1) f += 40 * (waveY[i + 1] - waveY[i]);
+        waveV[i] = clamp((waveV[i] + f * subDt) * Math.exp(-2.8 * subDt), -145, 145);
+      }
+      for (let i = 0; i < WAVE_N; i++) {
+        waveY[i] = clamp(waveY[i] + waveV[i] * subDt, -22, 22);
+      }
+      waveY[0] *= 0.94;
+      waveY[WAVE_N - 1] *= 0.94;
+    }
+
+    recomputePoolMetrics();
+
+    // 更新 HUD 数值与颜色提示
+    hudTilt.textContent = `TILT ${targetTiltDeg > 0 ? '+' : ''}${Math.round(targetTiltDeg)}°`;
+    const pct = Math.round(waterLevel * 100);
+    hudLevel.textContent = `LVL ${pct}%`;
+    hudLevel.className = pct <= 28 ? 'hud-low' : (isDraining || pct <= 55 ? 'hud-warn' : '');
+
+    // 更新溢出水滴
+    for (let i = overflowDrops.length - 1; i >= 0; i--) {
+      const d = overflowDrops[i];
+      d.vy += 320 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.alpha -= dt * 0.85;
+      if (d.y > H + 10 || d.alpha <= 0.03) overflowDrops.splice(i, 1);
+    }
+
+    // 更新召唤光点
+    if (lure.active) {
+      if (!lure.holding) {
+        lure.age += sdt;
+        const remain = lure.maxAge - lure.age;
+        lure.alpha = remain < 1.2 ? clamp(remain / 1.2, 0, 1) : 1;
+        if (lure.age >= lure.maxAge) {
+          lure.active = false;
+        }
+      }
+      // 如果水位倾斜或降低导致光点悬空，自动落回水中
+      const clampedLure = clampPointToWater(lure.x, lure.y);
+      lure.x = lerp(lure.x, clampedLure.x, 1 - Math.exp(-dt * 8));
+      lure.y = lerp(lure.y, clampedLure.y, 1 - Math.exp(-dt * 8));
+    }
+
+    // 更新微粒
+    motes.forEach((m) => {
+      m.x += (m.vx + Math.sin(simTime * 0.45 + m.phase) * 2.5) * sdt;
+      m.y += m.vy * sdt;
+      if (m.x < -6) m.x = W + 6;
+      if (m.x > W + 6) m.x = -6;
+      if (m.y < surfaceAt(m.x) + 4) {
+        m.y = sandHeightAt(m.x) - 8;
+        m.x = rnd(poolMinX, poolMaxX);
+      }
+    });
+
+    // 更新气泡（到达当前倾斜水面时破裂并激起小涟漪）
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.y -= b.speed * sdt;
+      b.x = b.baseX + Math.sin(simTime * b.wobbleFreq + b.phase) * b.wobbleAmp;
+      const surfY = surfaceAt(clamp(b.x, 0, W));
+      const depthTotal = Math.max(20, sandHeightAt(clamp(b.x, 0, W)) - surfY);
+      const progress = clamp((sandHeightAt(clamp(b.x, 0, W)) - b.y) / depthTotal, 0, 1);
+      b.drawR = b.r * (1 + progress * 0.28);
+
+      if (b.y <= surfY + 3 || surfY >= sandHeightAt(clamp(b.x, 0, W)) - 8) {
+        if (depthTotal > 22) {
+          addRipple(clamp(b.x, 8, W - 8), clamp(surfY, 4, H - 8), 10 + b.r * 2.2, 0.30);
+        }
+        if (b.temp) {
+          bubbles.splice(i, 1);
+        } else {
+          Object.assign(b, spawnBubble(false, i));
+          // 让常驻气泡更倾向出现在有水区域
+          const rx = rnd(poolMinX, poolMaxX);
+          b.baseX = rx;
+          b.x = rx;
+          b.y = sandHeightAt(rx) - 2;
+        }
+      }
+    }
+
+    // 更新涟漪
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.r += (r.maxR - r.r) * Math.min(1, sdt * 4.6) + 14 * sdt;
+      r.alpha -= sdt * 0.68;
+      if (r.alpha <= 0.02 || r.r >= r.maxR) ripples.splice(i, 1);
+    }
+
+    // 更新鱼群行为（巡游 / 聚集停留 / 受惊散开 / 离开 + 倾斜水面避让）
+    const confineToPool = waterLevel < 0.80 || Math.abs(targetTiltDeg) >= 12;
+
+    fishList.forEach((f, idx) => {
+      if (f.waitTimer > 0) {
+        f.waitTimer -= sdt;
+        return;
+      }
+
+      const margin = f.L * 1.48;
+      f.wanderTimer -= sdt;
+      f.turnCooldown -= sdt;
+      if (f.boostTimer > 0) f.boostTimer = Math.max(0, f.boostTimer - sdt);
+
+      const localSurf = surfaceAt(clamp(f.x, 0, W));
+      const localSand = sandHeightAt(clamp(f.x, 0, W));
+      const padTop = clamp(f.L * f.sp.bh * 0.56, 12, 26);
+      const padBot = clamp(f.L * f.sp.bh * 0.56, 12, 26);
+      const yTop = localSurf + padTop;
+      const yBot = localSand - padBot;
+
+      let desiredVx = f.dir * f.baseSpeed;
+      let desiredVy = Math.sin(simTime * 1.15 + f.seed) * 7;
+
+      // 行为状态机
+      if (f.mode === 'gather') {
+        if (!lure.holding) {
+          f.modeTimer -= sdt;
+        }
+        f.orbitAngle += f.orbitSpeed * sdt;
+        const rawTx = lure.x + Math.cos(f.orbitAngle) * f.orbitRadius;
+        const rawTy = lure.y + Math.sin(f.orbitAngle * 1.1) * (f.orbitRadius * 0.52);
+        const target = clampPointToWater(rawTx, rawTy);
+        const dx = target.x - f.x;
+        const dy = target.y - f.y;
+        const dist = Math.hypot(dx, dy);
+
+        // 游近后放慢悠闲围绕，远离时轻快游向光点
+        const chaseSpeed = clamp(dist * 1.55, 16, f.baseSpeed * 2.15);
+        desiredVx = dist > 4 ? (dx / dist) * chaseSpeed : Math.cos(f.orbitAngle + Math.PI * 0.5) * 14;
+        desiredVy = dist > 4 ? (dy / dist) * chaseSpeed : Math.sin(f.orbitAngle) * 10;
+
+        if (Math.abs(desiredVx) > 3) {
+          f.dir = desiredVx >= 0 ? 1 : -1;
+        }
+        // 到期后平滑转向离开，不再死守光点
+        if (!lure.holding && f.modeTimer <= 0) {
+          f.mode = 'leave';
+          f.modeTimer = rnd(1.3, 2.2);
+          const awayX = f.x - lure.x;
+          f.dir = awayX >= 0 ? 1 : -1;
+          if (Math.abs(awayX) < 12) f.dir = Math.random() > 0.5 ? 1 : -1;
+          f.boostTimer = 0.55;
+          f.targetY = clamp(f.y + rnd(-65, 65), yTop, Math.max(yTop, yBot));
+        }
+      } else if (f.mode === 'scatter') {
+        f.modeTimer -= sdt;
+        desiredVx = f.dir * f.baseSpeed * 2.45;
+        desiredVy = (f.targetY - f.y) * 1.1;
+        if (f.modeTimer <= 0) {
+          f.mode = 'cruise';
+          f.wanderTimer = rnd(1.6, 3.4);
+        }
+      } else if (f.mode === 'leave') {
+        f.modeTimer -= sdt;
+        desiredVx = f.dir * f.baseSpeed * 1.38;
+        desiredVy = (f.targetY - f.y) * 0.78;
+        if (f.modeTimer <= 0) {
+          f.mode = 'cruise';
+          f.wanderTimer = rnd(2.0, 4.2);
+        }
+      } else {
+        // 默认 cruise 巡航
+        if (f.wanderTimer <= 0) {
+          f.wanderTimer = rnd(2.2, 4.8);
+          f.targetY = clamp(f.y + rnd(-75, 75), yTop, Math.max(yTop + 4, yBot));
+        }
+        if (f.turnCooldown <= 0 && f.x > poolMinX + 48 && f.x < poolMaxX - 48 && Math.random() < sdt * 0.14) {
+          f.dir *= -1;
+          f.turnCooldown = rnd(7, 15);
+          f.targetY = clamp(f.y + rnd(-42, 42), yTop, Math.max(yTop + 4, yBot));
+        }
+        desiredVx = f.dir * f.baseSpeed;
+        desiredVy = clamp((f.targetY - f.y) * 0.75 + Math.sin(simTime * 1.15 + f.seed) * 7, -48, 48);
+      }
+
+      // 聚集时允许靠近些，巡航时轻度防重叠分离
+      let sepX = 0;
+      let sepY = 0;
+      const sepScale = f.mode === 'gather' ? 0.36 : 0.52;
+      for (let j = 0; j < fishList.length; j++) {
+        if (j === idx) continue;
+        const o = fishList[j];
+        if (o.waitTimer > 0 || Math.abs(o.depth - f.depth) > 0.3) continue;
+        const dx = f.x - o.x;
+        const dy = f.y - o.y;
+        const d = Math.hypot(dx, dy);
+        const minD = (f.L + o.L) * sepScale;
+        if (d > 0.5 && d < minD) {
+          const push = ((minD - d) / minD) * 28;
+          sepX += (dx / d) * push * (f.mode === 'gather' ? 0.5 : 0.25);
+          sepY += (dy / d) * push;
+        }
+      }
+      desiredVx += sepX;
+      desiredVy += sepY;
+
+      // 当鱼缸倾斜或水位较低时，引导鱼群留在更深积水区并平滑转向
+      const edgePad = Math.min(28, (poolMaxX - poolMinX) * 0.22);
+      if (confineToPool || f.mode === 'scatter' || f.mode === 'gather') {
+        if (f.x < poolMinX + edgePad && desiredVx < 0) {
+          f.dir = 1;
+          desiredVx = Math.abs(desiredVx) * 0.8 + 16;
+          if (f.mode === 'scatter') f.targetY = clamp(deepestX > f.x ? yBot - 10 : f.y, yTop, Math.max(yTop, yBot));
+        } else if (f.x > poolMaxX - edgePad && desiredVx > 0) {
+          f.dir = -1;
+          desiredVx = -Math.abs(desiredVx) * 0.8 - 16;
+        }
+      }
+
+      // 如果鱼身处在浅滩（露出风险），主动游向最深水域中心
+      if (localSand - localSurf < padTop + padBot + 10) {
+        const pullDir = deepestX >= f.x ? 1 : -1;
+        f.dir = pullDir;
+        desiredVx = pullDir * Math.max(24, f.baseSpeed * 1.15);
+      }
+
+      // 平滑水平转身缩放（避免硬翻转）
+      const turnEase = 1 - Math.exp(-sdt * (f.mode === 'scatter' ? 9.5 : 5.2));
+      f.faceScale = lerp(f.faceScale, f.dir, turnEase);
+      const turnSlow = 0.48 + 0.52 * Math.abs(f.faceScale);
+
+      const boostMul = f.boostTimer > 0 && f.mode !== 'gather' ? (1 + 0.55 * Math.min(1, f.boostTimer)) : 1;
+      const vxResp = f.mode === 'scatter' ? 7.5 : (f.mode === 'gather' ? 4.4 : 3.0);
+      f.vx = lerp(f.vx, desiredVx * turnSlow * boostMul, 1 - Math.exp(-sdt * vxResp));
+      f.vy = lerp(f.vy, desiredVy, 1 - Math.exp(-sdt * (f.mode === 'scatter' ? 6.0 : 3.0)));
+
+      f.x += f.vx * sdt;
+      f.y += f.vy * sdt;
+
+      // 始终限制在实时倾斜水面之下、沙丘之上
+      const postSurf = surfaceAt(clamp(f.x, 0, W));
+      const postSand = sandHeightAt(clamp(f.x, 0, W));
+      const avail = postSand - postSurf;
+      if (avail > 16) {
+        const safeTop = postSurf + Math.min(padTop, avail * 0.42);
+        const safeBot = postSand - Math.min(padBot, avail * 0.42);
+        if (f.y < safeTop) {
+          if (safeTop - f.y > 10 && Math.random() < 0.25) {
+            addRipple(clamp(f.x, 12, W - 12), postSurf + 2, 16, 0.38);
+          }
+          f.y = safeTop;
+          f.vy = Math.abs(f.vy) * 0.3 + 8;
+        }
+        if (f.y > safeBot) {
+          f.y = safeBot;
+          f.vy = -Math.abs(f.vy) * 0.3 - 4;
+        }
+      } else {
+        f.y = (postSurf + postSand) * 0.5;
+        f.x = lerp(f.x, deepestX, 1 - Math.exp(-sdt * 3.5));
+      }
+
+      if (confineToPool) {
+        f.x = clamp(f.x, Math.max(10, poolMinX - 6), Math.min(W - 10, poolMaxX + 6));
+      }
+
+      // 俯仰角 = 游泳轨迹角 + 随鱼缸倾角的自然水平对齐感
+      const velPitch = Math.atan2(f.vy, Math.max(Math.abs(f.vx), 22));
+      const waterAlign = -f.dir * waterAngle * 0.56;
+      const targetPitch = clamp(velPitch * 0.72 + waterAlign, -0.60, 0.60);
+      f.pitch = lerp(f.pitch, targetPitch, 1 - Math.exp(-sdt * 5.2));
+
+      // 摆尾相位直接跟实际速度联动
+      const speedMag = Math.hypot(f.vx, f.vy);
+      f.phase += sdt * (3.6 + speedMag * 0.12 + (f.mode === 'scatter' ? 5.6 : 0));
+      f.finPhase += sdt * (4.2 + speedMag * 0.06);
+
+      // 满水轻斜时允许画外自然进出重生
+      if (!confineToPool && f.mode === 'cruise' && ((f.dir === 1 && f.x > W + margin) || (f.dir === -1 && f.x < -margin))) {
+        resetFishOffscreen(f);
+      }
+    });
+  }
+
+  // ---------- 绘制工具 ----------
+  function traceWaterPolygon() {
+    ctx.beginPath();
+    ctx.moveTo(0, clamp(surfaceAt(0), 0, H));
+    for (let x = 8; x <= W; x += 8) {
+      ctx.lineTo(x, clamp(surfaceAt(x), 0, H));
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+  }
+
+  function drawTankBackdrop() {
+    // 上方干空气区域：深沉玻璃底色 + 微弱反光
+    const airGrad = ctx.createLinearGradient(0, 0, 0, H);
+    airGrad.addColorStop(0, '#020911');
+    airGrad.addColorStop(0.55, '#05121e');
+    airGrad.addColorStop(1, '#091f2e');
+    ctx.fillStyle = airGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 淡赛博参考线（空气中极弱，水中稍明显）
+    if (showCyberOverlay) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(72, 185, 224, 0.032)';
+      ctx.lineWidth = 1;
+      for (let gx = 24; gx < W; gx += 24) {
+        ctx.beginPath();
+        ctx.moveTo(gx + 0.5, 0);
+        ctx.lineTo(gx + 0.5, GRID_BOTTOM);
+        ctx.stroke();
+      }
+      for (let gy = 24; gy < GRID_BOTTOM; gy += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy + 0.5);
+        ctx.lineTo(W, gy + 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawWaterBodyFill() {
+    ctx.save();
+    traceWaterPolygon();
+    ctx.clip();
+
+    const wg = ctx.createLinearGradient(0, Math.max(0, yMidEq - 140), 0, H);
+    wg.addColorStop(0, 'rgba(6, 30, 48, 0.78)');
+    wg.addColorStop(0.52, 'rgba(10, 42, 62, 0.84)');
+    wg.addColorStop(1, 'rgba(16, 56, 76, 0.88)');
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 水下斜向柔和焦散光柱
+    rays.forEach((ray) => {
+      const shift = Math.sin(simTime * ray.speed + ray.phase) * 26;
+      const xTop = ray.x + shift;
+      const yTop = surfaceAt(clamp(xTop, 0, W));
+      const alpha = 0.038 + 0.018 * Math.sin(simTime * 0.55 + ray.phase);
+      const rg = ctx.createLinearGradient(xTop, yTop, xTop - 35, RAY_FADE);
+      rg.addColorStop(0, `rgba(120, 232, 250, ${alpha * 2.1})`);
+      rg.addColorStop(1, 'rgba(120, 232, 250, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(xTop - ray.w * 0.35, yTop - 4);
+      ctx.lineTo(xTop + ray.w * 0.35, yTop - 4);
+      ctx.lineTo(xTop + ray.w * 0.92 - 26, RAY_BOTTOM);
+      ctx.lineTo(xTop - ray.w * 0.82 - 26, RAY_BOTTOM);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // 水中赛博网格与呼吸扫描线
+    if (showCyberOverlay) {
+      ctx.strokeStyle = 'rgba(80, 195, 235, 0.068)';
+      ctx.lineWidth = 1;
+      for (let gx = 24; gx < W; gx += 24) {
+        ctx.beginPath();
+        ctx.moveTo(gx + 0.5, 0);
+        ctx.lineTo(gx + 0.5, GRID_BOTTOM);
+        ctx.stroke();
+      }
+      for (let gy = 24; gy < GRID_BOTTOM; gy += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy + 0.5);
+        ctx.lineTo(W, gy + 0.5);
+        ctx.stroke();
+      }
+      const scanY = (simTime * 24) % (GRID_BOTTOM - 13);
+      const sg = ctx.createLinearGradient(0, scanY - 14, 0, scanY + 2);
+      sg.addColorStop(0, 'rgba(120, 230, 245, 0)');
+      sg.addColorStop(1, 'rgba(120, 230, 245, 0.14)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, scanY - 14, W, 16);
+    }
+
+    // 漂浮微尘
+    motes.forEach((m) => {
+      const tw = 0.65 + 0.35 * Math.sin(simTime * 1.8 + m.phase);
+      ctx.fillStyle = `rgba(175, 240, 252, ${m.alpha * tw})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.restore();
+  }
+
+  function drawSurfaceLine() {
+    ctx.save();
+    // 高亮弯月面下缘折射光晕
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 6) {
+      const y = clamp(surfaceAt(x), 1, sandHeightAt(x) + 1);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(110, 232, 250, 0.42)';
+    ctx.lineWidth = 4.2;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(218, 250, 255, 0.88)';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+
+    // 补水时的倾倒水流
+    if (isRefilling) {
+      const topY = 0;
+      const hitY = clamp(surfaceAt(145), 6, H - 80);
+      const streamGrad = ctx.createLinearGradient(145, topY, 145, hitY);
+      streamGrad.addColorStop(0, 'rgba(190, 248, 255, 0.85)');
+      streamGrad.addColorStop(1, 'rgba(105, 224, 248, 0.45)');
+      ctx.fillStyle = streamGrad;
+      const w = 6 + Math.sin(simTime * 28) * 1.4;
+      ctx.fillRect(145 - w * 0.5, topY, w, hitY);
+      ctx.fillStyle = 'rgba(225, 252, 255, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(145, hitY, 16 + Math.sin(simTime * 22) * 3, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawLure() {
+    if (!lure.active || lure.alpha <= 0.01) return;
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(simTime * 5.2);
+    const r = 10 + pulse * 5;
+    const g = ctx.createRadialGradient(lure.x, lure.y, 1, lure.x, lure.y, r * 2.4);
+    g.addColorStop(0, `rgba(255, 234, 150, ${0.88 * lure.alpha})`);
+    g.addColorStop(0.42, `rgba(92, 235, 255, ${0.38 * lure.alpha})`);
+    g.addColorStop(1, 'rgba(92, 235, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(lure.x, lure.y, r * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 召唤外圈进度环（直观看到小鱼还要停留多久）
+    const remainRatio = lure.holding ? 1 : clamp(1 - lure.age / lure.maxAge, 0, 1);
+    ctx.strokeStyle = `rgba(255, 224, 130, ${0.72 * lure.alpha})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(lure.x, lure.y, 14 + pulse * 2.5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * remainRatio);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(255, 248, 220, ${0.95 * lure.alpha})`;
+    ctx.beginPath();
+    ctx.arc(lure.x, lure.y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPlants(isBack) {
+    plants.forEach((p) => {
+      if (p.back !== isBack) return;
+      const baseY = sandHeightAt(p.x) + 3;
+      const surfAtBase = surfaceAt(p.x);
+      const submergedBase = baseY > surfAtBase + 6;
+
+      for (let b = 0; b < p.blades; b++) {
+        const spread = (b - (p.blades - 1) / 2) * 8;
+        const bh = p.h * (b === 1 ? 1.0 : 0.72 + ((p.idx + b) % 3) * 0.10);
+        const segs = 10;
+        const pts = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const approxY = baseY - bh * t;
+          const inWater = approxY >= surfaceAt(p.x) - 2;
+          // 露出空气中的草尖略微垂软、摆动减弱；水下随倾角轻偏
+          const drift = inWater ? waterAngle * t * 18 : waterAngle * t * 30;
+          const waveAmp = inWater ? p.sway : p.sway * 0.35;
+          const wave = Math.sin(simTime * p.freq + p.phase + b * 0.85 - t * 2.1) * (t * t * waveAmp);
+          pts.push({
+            x: p.x + spread * (0.4 + t * 0.9) + wave + drift,
+            y: approxY + (inWater ? 0 : Math.min(18, (surfaceAt(p.x) - approxY) * 0.18))
+          });
+        }
+
+        ctx.save();
+        const g = ctx.createLinearGradient(p.x, baseY, pts[segs].x, pts[segs].y);
+        if (isBack) {
+          g.addColorStop(0, submergedBase ? '#1c5c4a' : '#24453a');
+          g.addColorStop(0.6, '#2f8c6a');
+          g.addColorStop(1, '#44b386');
+        } else {
+          g.addColorStop(0, '#36996c');
+          g.addColorStop(0.55, '#64d898');
+          g.addColorStop(1, '#9cf5c2');
+        }
+        ctx.fillStyle = g;
+        ctx.globalAlpha = isBack ? 0.62 : 0.90;
+
+        ctx.beginPath();
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const halfW = (isBack ? 4.8 : 5.4) * Math.sin(Math.PI * Math.pow(t, 0.72)) * (1 - 0.18 * t) + (1 - t) * 1.3;
+          if (i === 0) ctx.moveTo(pts[i].x - halfW, pts[i].y);
+          else ctx.lineTo(pts[i].x - halfW, pts[i].y);
+        }
+        for (let i = segs; i >= 0; i--) {
+          const t = i / segs;
+          const halfW = (isBack ? 4.8 : 5.4) * Math.sin(Math.PI * Math.pow(t, 0.72)) * (1 - 0.18 * t) + (1 - t) * 1.3;
+          ctx.lineTo(pts[i].x + halfW, pts[i].y);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = isBack ? 'rgba(130, 230, 185, 0.18)' : 'rgba(210, 255, 228, 0.30)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        pts.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+  }
+
+  function drawSandAndStones() {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 8) ctx.lineTo(x, sandHeightAt(x));
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    const sg = ctx.createLinearGradient(0, SAND_Y - 12, 0, H);
+    sg.addColorStop(0, '#c8a36c');
+    sg.addColorStop(0.28, '#b08b57');
+    sg.addColorStop(1, '#7c5f3a');
+    ctx.fillStyle = sg;
+    ctx.fill();
+
+    // 区分干沙脊线与水下湿润沙脊线
+    for (let x = 0; x < W; x += 8) {
+      const y1 = sandHeightAt(x);
+      const y2 = sandHeightAt(x + 8);
+      const wet = y1 >= surfaceAt(x) - 2;
+      ctx.strokeStyle = wet ? 'rgba(242, 220, 165, 0.72)' : 'rgba(168, 146, 114, 0.52)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y1);
+      ctx.lineTo(x + 8, y2);
+      ctx.stroke();
+    }
+
+    specks.forEach((s) => {
+      ctx.fillStyle = `rgba(255, 236, 195, ${s.a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    stones.forEach((st) => {
+      ctx.save();
+      ctx.translate(st.x, st.y);
+      ctx.rotate(st.rot);
+      ctx.fillStyle = 'rgba(20, 15, 10, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(0, st.ry * 0.35, st.rx * 1.05, st.ry * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = st.shade;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, st.rx, st.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 240, 210, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(-st.rx * 0.22, -st.ry * 0.28, st.rx * 0.48, st.ry * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function drawBubblesAndRipples() {
+    ctx.save();
+    bubbles.forEach((b) => {
+      const r = b.drawR || b.r;
+      const surf = surfaceAt(clamp(b.x, 0, W));
+      const alpha = clamp((b.y - surf) / 60, 0.15, 0.78);
+      ctx.strokeStyle = `rgba(175, 235, 250, ${alpha})`;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(235, 252, 255, ${alpha * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(b.x - r * 0.32, b.y - r * 0.32, Math.max(0.6, r * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ripples.forEach((rp) => {
+      ctx.strokeStyle = `rgba(${rp.color}, ${rp.alpha})`;
+      ctx.lineWidth = rp.lineW;
+      const nearSurf = Math.abs(rp.y - surfaceAt(clamp(rp.x, 0, W))) < 14;
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rp.r, rp.r * (nearSurf ? 0.34 : 0.90), nearSurf ? -waterAngle : 0, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // 倾斜溢水滴落
+    overflowDrops.forEach((d) => {
+      ctx.fillStyle = `rgba(128, 236, 255, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y, d.r * 0.8, d.r * 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function drawFinRays(x0, y0, pts, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.7;
+    pts.forEach((p) => {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo((x0 + p.x) * 0.5, (y0 + p.y) * 0.5, p.x, p.y);
+      ctx.stroke();
+    });
+  }
+
+  function traceBodyContour(upper, lower) {
+    ctx.beginPath();
+    ctx.moveTo(upper[0].x, upper[0].y);
+    for (let i = 1; i < upper.length; i++) {
+      const prev = upper[i - 1];
+      const curr = upper[i];
+      ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + curr.x) * 0.5, (prev.y + curr.y) * 0.5);
+    }
+    ctx.lineTo(upper[upper.length - 1].x, upper[upper.length - 1].y);
+    ctx.lineTo(lower[lower.length - 1].x, lower[lower.length - 1].y);
+    for (let i = lower.length - 2; i >= 0; i--) {
+      const next = lower[i + 1];
+      const curr = lower[i];
+      ctx.quadraticCurveTo(next.x, next.y, (next.x + curr.x) * 0.5, (next.y + curr.y) * 0.5);
+    }
+    ctx.closePath();
+  }
+
+  function drawFish(f) {
+    const sp = f.sp;
+    const L = f.L;
+    const BH = L * sp.bh;
+    const N = 13;
+
+    const upper = [];
+    const lower = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const x = (0.5 - u) * L;
+      const env = Math.sin(Math.PI * Math.pow(u, sp.p));
+      const thickness = env * (1 - sp.tailR) + sp.tailR * u * u;
+      const yWave = Math.pow(u, 1.75) * L * 0.044 * Math.sin(f.phase - u * 3.1);
+      upper.push({ x, y: yWave - BH * sp.topFrac * thickness });
+      lower.push({ x, y: yWave + BH * sp.botFrac * thickness });
+    }
+
+    const tailBaseX = -0.5 * L;
+    const tailBaseY = (upper[N].y + lower[N].y) * 0.5;
+    const tailLat = Math.cos(f.phase - 3.1);
+    const tailLen = L * sp.tailLen * (0.78 + 0.22 * Math.abs(tailLat));
+    const tailLagY = Math.sin(f.phase - 3.9) * L * 0.125;
+    const finSpread = 0.88 + 0.12 * Math.abs(Math.sin(f.phase - 3.4));
+
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.scale(Math.abs(f.faceScale) < 0.04 ? (f.faceScale >= 0 ? 0.04 : -0.04) : f.faceScale, 1);
+    ctx.rotate(f.pitch);
+    ctx.globalAlpha = lerp(0.58, 1.0, (f.depth - 0.45) / 0.55);
+
+    const aura = ctx.createRadialGradient(0, 0, L * 0.08, 0, 0, L * 0.92);
+    aura.addColorStop(0, sp.glow);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, L * 0.86, BH * 1.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 尾鳍
+    const tg = ctx.createLinearGradient(tailBaseX, tailBaseY, tailBaseX - tailLen, tailBaseY + tailLagY);
+    tg.addColorStop(0, sp.finA);
+    tg.addColorStop(1, sp.finB);
+    ctx.fillStyle = tg;
+
+    ctx.beginPath();
+    if (f.spIdx === 0) {
+      const topTip = { x: tailBaseX - tailLen, y: tailBaseY + tailLagY - BH * 0.62 * finSpread };
+      const mid = { x: tailBaseX - tailLen * 0.46, y: tailBaseY + tailLagY * 0.55 };
+      const botTip = { x: tailBaseX - tailLen, y: tailBaseY + tailLagY + BH * 0.62 * finSpread };
+      ctx.moveTo(upper[N].x + 2, upper[N].y);
+      ctx.quadraticCurveTo(tailBaseX - tailLen * 0.45, upper[N].y + tailLagY * 0.35 - BH * 0.48, topTip.x, topTip.y);
+      ctx.quadraticCurveTo(mid.x + 2, mid.y - 2, mid.x, mid.y);
+      ctx.quadraticCurveTo(mid.x + 2, mid.y + 2, botTip.x, botTip.y);
+      ctx.quadraticCurveTo(tailBaseX - tailLen * 0.45, lower[N].y + tailLagY * 0.35 + BH * 0.48, lower[N].x + 2, lower[N].y);
+      ctx.closePath();
+      ctx.fill();
+      drawFinRays(tailBaseX, tailBaseY, [
+        topTip,
+        { x: lerp(topTip.x, mid.x, 0.45), y: lerp(topTip.y, mid.y, 0.45) },
+        { x: lerp(botTip.x, mid.x, 0.45), y: lerp(botTip.y, mid.y, 0.45) },
+        botTip
+      ], 'rgba(255,255,255,0.22)');
+    } else if (f.spIdx === 1) {
+      const topTip = { x: tailBaseX - tailLen, y: tailBaseY + tailLagY - BH * 0.72 * finSpread };
+      const midNotch = { x: tailBaseX - tailLen * 0.56, y: tailBaseY + tailLagY * 0.75 };
+      const botTip = { x: tailBaseX - tailLen * 0.96, y: tailBaseY + tailLagY + BH * 0.68 * finSpread };
+      ctx.moveTo(upper[N].x + 3, upper[N].y);
+      ctx.bezierCurveTo(tailBaseX - tailLen * 0.25, upper[N].y - BH * 0.65, tailBaseX - tailLen * 0.72, topTip.y - BH * 0.14, topTip.x, topTip.y);
+      ctx.quadraticCurveTo(tailBaseX - tailLen * 0.85, tailBaseY + tailLagY - BH * 0.16, midNotch.x, midNotch.y);
+      ctx.quadraticCurveTo(tailBaseX - tailLen * 0.82, tailBaseY + tailLagY + BH * 0.18, botTip.x, botTip.y);
+      ctx.bezierCurveTo(tailBaseX - tailLen * 0.70, botTip.y + BH * 0.14, tailBaseX - tailLen * 0.25, lower[N].y + BH * 0.62, lower[N].x + 3, lower[N].y);
+      ctx.closePath();
+      ctx.fill();
+      const rayPts = [];
+      for (let r = 0; r <= 6; r++) {
+        const rt = r / 6;
+        rayPts.push({ x: tailBaseX - tailLen * (0.94 - Math.sin(rt * Math.PI) * 0.30), y: lerp(topTip.y, botTip.y, rt) });
+      }
+      drawFinRays(tailBaseX, tailBaseY, rayPts, 'rgba(255,255,255,0.20)');
+    } else if (f.spIdx === 2) {
+      const topTip = { x: tailBaseX - tailLen * 1.05, y: tailBaseY + tailLagY - BH * 0.42 * finSpread };
+      const botTip = { x: tailBaseX - tailLen * 1.05, y: tailBaseY + tailLagY + BH * 0.42 * finSpread };
+      const mid = { x: tailBaseX - tailLen * 0.68, y: tailBaseY + tailLagY * 0.6 };
+      ctx.moveTo(upper[N].x + 2, upper[N].y);
+      ctx.quadraticCurveTo(tailBaseX - tailLen * 0.5, upper[N].y - BH * 0.22, topTip.x, topTip.y);
+      ctx.quadraticCurveTo(mid.x, tailBaseY + tailLagY - BH * 0.08, mid.x, mid.y);
+      ctx.quadraticCurveTo(mid.x, tailBaseY + tailLagY + BH * 0.08, botTip.x, botTip.y);
+      ctx.quadraticCurveTo(tailBaseX - tailLen * 0.5, lower[N].y + BH * 0.22, lower[N].x + 2, lower[N].y);
+      ctx.closePath();
+      ctx.fill();
+      drawFinRays(tailBaseX, tailBaseY, [topTip, mid, botTip], 'rgba(255,255,255,0.22)');
+    } else {
+      const rayPts = [];
+      ctx.moveTo(upper[N].x + 2, upper[N].y);
+      const count = 8;
+      for (let r = 0; r <= count; r++) {
+        const a = lerp(-0.92, 0.92, r / count);
+        const ripple = 1 + 0.07 * Math.sin(f.phase * 1.2 + r * 1.4);
+        const px = tailBaseX - Math.cos(a) * tailLen * ripple;
+        const py = tailBaseY + tailLagY + Math.sin(a) * BH * 0.68 * finSpread * ripple;
+        rayPts.push({ x: px, y: py });
+        if (r === 0) ctx.quadraticCurveTo(tailBaseX - tailLen * 0.4, upper[N].y - BH * 0.45, px, py);
+        else ctx.quadraticCurveTo((rayPts[r - 1].x + px) * 0.5, (rayPts[r - 1].y + py) * 0.5, px, py);
+      }
+      ctx.quadraticCurveTo(tailBaseX - tailLen * 0.4, lower[N].y + BH * 0.45, lower[N].x + 2, lower[N].y);
+      ctx.closePath();
+      ctx.fill();
+      drawFinRays(tailBaseX, tailBaseY, rayPts, 'rgba(255,255,255,0.22)');
+    }
+
+    // 背鳍与臀鳍
+    const dGrad = ctx.createLinearGradient(0, -BH * 0.35, -L * 0.25, -BH * 1.15);
+    dGrad.addColorStop(0, sp.finA);
+    dGrad.addColorStop(1, sp.finB);
+    ctx.fillStyle = dGrad;
+
+    if (f.spIdx === 2) {
+      ctx.beginPath();
+      ctx.moveTo(upper[3].x, upper[3].y + 1);
+      ctx.quadraticCurveTo(-L * 0.14, -BH * 0.92, -L * 0.60, -BH * 1.06 + tailLagY * 0.45);
+      ctx.quadraticCurveTo(-L * 0.28, -BH * 0.52, upper[10].x, upper[10].y + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(lower[4].x, lower[4].y - 1);
+      ctx.quadraticCurveTo(-L * 0.12, BH * 0.94, -L * 0.58, BH * 1.06 + tailLagY * 0.45);
+      ctx.quadraticCurveTo(-L * 0.26, BH * 0.52, lower[10].x, lower[10].y - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = sp.accent;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(lower[3].x, lower[3].y);
+      ctx.quadraticCurveTo(lower[3].x - L * 0.08, lower[3].y + BH * 0.48, lower[3].x - L * 0.32, lower[3].y + BH * 0.72 + tailLagY * 0.3);
+      ctx.stroke();
+    } else {
+      const dStart = 4;
+      const dEnd = f.spIdx === 3 ? 11 : 9;
+      const dHeight = f.spIdx === 3 ? BH * 0.56 : (f.spIdx === 1 ? BH * 0.44 : BH * 0.38);
+      ctx.beginPath();
+      ctx.moveTo(upper[dStart].x, upper[dStart].y + 2);
+      ctx.quadraticCurveTo(upper[dStart + 2].x - L * 0.06, upper[dStart + 1].y - dHeight, upper[dEnd].x - L * 0.12, upper[dEnd].y - dHeight * 0.52 + tailLagY * 0.32);
+      ctx.quadraticCurveTo(upper[dEnd].x, upper[dEnd].y - dHeight * 0.12, upper[dEnd].x + 2, upper[dEnd].y + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(lower[7].x, lower[7].y - 2);
+      ctx.quadraticCurveTo(lower[8].x - L * 0.04, lower[8].y + BH * (f.spIdx === 3 ? 0.52 : 0.32), lower[11].x - L * 0.08, lower[11].y + BH * 0.18 + tailLagY * 0.25);
+      ctx.lineTo(lower[11].x + 2, lower[11].y - 1);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 鱼身 + 花纹严格裁剪
+    traceBodyContour(upper, lower);
+    const bg = ctx.createLinearGradient(0.08 * L, -BH * 0.55, -0.06 * L, BH * 0.55);
+    bg.addColorStop(0, sp.bodyTop);
+    bg.addColorStop(0.5, sp.bodyMid);
+    bg.addColorStop(1, sp.bodyBot);
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    ctx.save();
+    traceBodyContour(upper, lower);
+    ctx.clip();
+
+    if (f.spIdx === 0) {
+      ctx.strokeStyle = sp.accent;
+      ctx.lineWidth = Math.max(1.8, BH * 0.16);
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(L * 0.32, -BH * 0.02);
+      ctx.quadraticCurveTo(0, -BH * 0.06 + upper[6].y * 0.15, -L * 0.46, (upper[11].y + lower[11].y) * 0.5);
+      ctx.stroke();
+
+      ctx.strokeStyle = sp.accent2;
+      ctx.lineWidth = Math.max(1.2, BH * 0.09);
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(L * 0.22, BH * 0.14);
+      ctx.quadraticCurveTo(-L * 0.06, BH * 0.12, -L * 0.46, lower[11].y * 0.6);
+      ctx.stroke();
+    } else if (f.spIdx === 1) {
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = sp.accent;
+      ctx.beginPath();
+      ctx.ellipse(L * 0.05, -BH * 0.18, L * 0.18, BH * 0.26, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = sp.accent2;
+      ctx.beginPath();
+      ctx.ellipse(-L * 0.22, BH * 0.08, L * 0.13, BH * 0.20, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(L * 0.24, -BH * 0.08, L * 0.09, BH * 0.16, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (f.spIdx === 2) {
+      ctx.globalAlpha = 0.58;
+      ctx.fillStyle = sp.accent;
+      [0.14, -0.06, -0.26].forEach((bx, bi) => {
+        ctx.beginPath();
+        ctx.ellipse(L * bx, 0, L * (bi === 1 ? 0.052 : 0.036), BH * 0.72, 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else {
+      ctx.globalAlpha = 0.66;
+      ctx.fillStyle = sp.accent;
+      ctx.beginPath();
+      ctx.ellipse(L * 0.02, -BH * 0.05, L * 0.06, BH * 0.65, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = sp.accent2;
+      ctx.beginPath();
+      ctx.ellipse(-L * 0.18, BH * 0.04, L * 0.055, BH * 0.55, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const bellyGrad = ctx.createLinearGradient(0, 0, 0, BH * 0.52);
+    bellyGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    bellyGrad.addColorStop(1, 'rgba(210,250,255,0.22)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = bellyGrad;
+    ctx.fillRect(-L * 0.6, 0, L * 1.2, BH * 0.7);
+
+    const gillShift = Math.sin(simTime * 3.4 + f.seed) * 0.9;
+    ctx.strokeStyle = 'rgba(10, 20, 40, 0.30)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(L * 0.19 + gillShift * 0.35, 0, BH * 0.30, -0.82, 0.85);
+    ctx.stroke();
+
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    for (let i = 1; i <= 9; i++) {
+      if (i === 1) ctx.moveTo(upper[i].x, upper[i].y + 0.8);
+      else ctx.lineTo(upper[i].x, upper[i].y + 0.8);
+    }
+    ctx.stroke();
+
+    // 胸鳍
+    const pFlutter = Math.sin(f.finPhase) * 0.28;
+    ctx.save();
+    ctx.translate(L * 0.13, BH * 0.14);
+    ctx.rotate(0.45 + pFlutter);
+    const pg = ctx.createLinearGradient(0, 0, -L * 0.22, BH * 0.20);
+    pg.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+    pg.addColorStop(1, sp.finB);
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-L * 0.14, -BH * 0.08, -L * 0.22, BH * 0.12);
+    ctx.quadraticCurveTo(-L * 0.10, BH * 0.26, 0, BH * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 立体鱼眼与嘴弧
+    const ex = L * 0.315;
+    const ey = -BH * 0.075;
+    const er = clamp(BH * 0.145, 2.3, 4.4);
+    ctx.fillStyle = 'rgba(8, 16, 30, 0.6)';
+    ctx.beginPath();
+    ctx.arc(ex, ey, er + 0.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = sp.iris;
+    ctx.beginPath();
+    ctx.arc(ex, ey, er, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#07121e';
+    ctx.beginPath();
+    ctx.arc(ex + er * 0.12, ey, er * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - er * 0.18, ey - er * 0.28, er * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(10, 22, 36, 0.45)';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.moveTo(L * 0.495, BH * 0.02);
+    ctx.quadraticCurveTo(L * 0.44, BH * 0.06, L * 0.415, BH * 0.035);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function render() {
+    drawTankBackdrop();
+    drawPlants(true);
+    drawWaterBodyFill();
+
+    // 将鱼群与召唤光点裁剪在当前倾斜水体之内
+    ctx.save();
+    traceWaterPolygon();
+    ctx.clip();
+    drawLure();
+    const visible = fishList.filter((f) => f.waitTimer <= 0).sort((a, b) => a.depth - b.depth);
+    visible.forEach(drawFish);
+    ctx.restore();
+
+    drawPlants(false);
+    drawBubblesAndRipples();
+    drawSurfaceLine();
+    drawSandAndStones();
+
+    // 极轻玻璃斜反光
+    ctx.save();
+    const glass = ctx.createLinearGradient(0, 0, W * 0.45, H * 0.4);
+    glass.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+    glass.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glass;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // ---------- 倾斜感应（DeviceOrientationEvent） ----------
+  let smoothedGyroDeg = 0;
+
+  function onDeviceOrientation(e) {
+    if (!gyroActive) return;
+    if (e.gamma == null && e.beta == null) return;
+    const screenAngle = (window.screen?.orientation?.angle ?? window.orientation ?? 0);
+    // 竖屏使用 gamma（左右倾斜），横屏自动映射到 beta
+    let raw = screenAngle === 90 ? e.beta : (screenAngle === -90 || screenAngle === 270 ? -e.beta : e.gamma);
+    if (raw == null || Number.isNaN(raw)) return;
+    raw = clamp(raw, -35, 35);
+    if (Math.abs(raw) < 1.2) raw = 0;
+    smoothedGyroDeg = lerp(smoothedGyroDeg, raw, 0.16);
+    setTiltInternal(smoothedGyroDeg, false);
+  }
+
+  function setTiltInternal(deg, updateBadge = true) {
+    targetTiltDeg = clamp(deg, -35, 35);
+    tiltSlider.value = String(Math.round(targetTiltDeg));
+    tiltVal.textContent = `${targetTiltDeg > 0 ? '+' : ''}${Math.round(targetTiltDeg)}°`;
+    if (updateBadge && !gyroActive) sensorBadge.textContent = '模拟';
+  }
+
+  btnGyro.addEventListener('click', async () => {
+    if (gyroActive) {
+      gyroActive = false;
+      window.removeEventListener('deviceorientation', onDeviceOrientation);
+      btnGyro.classList.remove('active');
+      btnGyro.textContent = '开启倾斜感应';
+      sensorBadge.textContent = '模拟';
+      setStatus('已关闭陀螺仪，可使用下方滑块或方向键体验倾斜', 2.4);
+      return;
+    }
+
+    if (typeof window.DeviceOrientationEvent === 'undefined') {
+      sensorBadge.textContent = '无传感器';
+      setStatus('当前环境不支持陀螺仪，请直接拖动「倾斜」滑块或按 ←/→ 键', 3.0);
+      return;
+    }
+
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') {
+          sensorBadge.textContent = '未授权';
+          setStatus('未获得倾斜传感器权限，已回退滑块模拟', 2.8);
+          return;
+        }
+      }
+      gyroActive = true;
+      window.addEventListener('deviceorientation', onDeviceOrientation);
+      btnGyro.classList.add('active');
+      btnGyro.textContent = '关闭倾斜感应';
+      sensorBadge.textContent = '陀螺仪';
+      setStatus('已开启手机倾斜感应！倾斜设备可晃动水面并溢水', 3.0);
+    } catch (err) {
+      sensorBadge.textContent = '模拟';
+      setStatus('启用倾斜感应失败，请改用滑块或方向键', 2.8);
+    }
+  });
+
+  // ---------- 控件绑定 ----------
+  tiltSlider.addEventListener('input', () => {
+    if (gyroActive) {
+      gyroActive = false;
+      window.removeEventListener('deviceorientation', onDeviceOrientation);
+      btnGyro.classList.remove('active');
+      btnGyro.textContent = '开启倾斜感应';
+    }
+    const v = parseFloat(tiltSlider.value);
+    setTiltInternal(v, true);
+    if (Math.abs(v) >= DRAIN_START_DEG && waterLevel > MIN_WATER_LEVEL) {
+      setStatus(`倾斜 ${v > 0 ? '+' : ''}${Math.round(v)}°：水面晃动并随时间溢水减少`, 2.0);
+    }
+  });
+
+  btnLevel.addEventListener('click', () => {
+    setTiltInternal(0, true);
+    setStatus('已回正，水面平稳恢复水平且停止流失', 2.0);
+  });
+
+  btnRefill.addEventListener('click', () => {
+    if (waterLevel >= 0.995) {
+      setStatus('当前水位已是满水状态', 1.6);
+      return;
+    }
+    isRefilling = true;
+    setStatus('正在加水补满鱼缸...', 2.4);
+  });
+
+  touchModeSeg.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      touchMode = btn.dataset.mode;
+      touchModeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+      setStatus(
+        touchMode === 'smart'
+          ? '智能模式：单击聚集停留 · 双击/滑动惊散 · 长按牵引'
+          : (touchMode === 'gather' ? '聚集模式：轻点任意位置召唤鱼群停留' : '散开模式：点击或滑动惊扰小鱼四散'),
+        2.5
+      );
+    });
+  });
+
+  sliderCount.addEventListener('input', () => {
+    targetFishCount = parseInt(sliderCount.value, 10);
+    sliderCountVal.textContent = String(targetFishCount);
+    syncFishPool();
+  });
+
+  btnPause.addEventListener('click', () => {
+    paused = !paused;
+    btnPause.textContent = paused ? '继续' : '暂停';
+    btnPause.classList.toggle('active', paused);
+  });
+
+  const speedModes = [
+    { val: 0.7, label: '0.7×' },
+    { val: 1.0, label: '1×' },
+    { val: 1.4, label: '1.4×' }
+  ];
+  btnSpeed.addEventListener('click', () => {
+    const nextIdx = (parseInt(btnSpeed.dataset.mode, 10) + 1) % speedModes.length;
+    btnSpeed.dataset.mode = String(nextIdx);
+    speedMul = speedModes[nextIdx].val;
+    btnSpeed.textContent = speedModes[nextIdx].label;
+  });
+
+  btnGrid.addEventListener('click', () => {
+    showCyberOverlay = !showCyberOverlay;
+    btnGrid.classList.toggle('active', showCyberOverlay);
+    hudEl.classList.toggle('hidden', !showCyberOverlay);
+  });
+
+  // 键盘快捷预览
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') setTiltInternal(targetTiltDeg - 4, true);
+    else if (e.key === 'ArrowRight') setTiltInternal(targetTiltDeg + 4, true);
+    else if (e.key === '0') btnLevel.click();
+    else if (e.key === 'r' || e.key === 'R') btnRefill.click();
+    else if (e.key === ' ') { e.preventDefault(); btnPause.click(); }
+  });
+
+  // 暴露给 ESP32 / MyMaker WebView 的桥接 API
+  window.CyberFishTank = {
+    setTilt(deg) { setTiltInternal(Number(deg) || 0, false); sensorBadge.textContent = '外部IMU'; },
+    resetTilt() { setTiltInternal(0, true); },
+    refill() { if (waterLevel < 0.995) isRefilling = true; },
+    setWaterLevel(lv) { waterLevel = clamp(Number(lv) || 1, MIN_WATER_LEVEL, 1.0); },
+    triggerTouch(x, y, mode = 'gather') {
+      if (mode === 'scatter') triggerScatter(x, y, 1.0);
+      else triggerGather(x, y, false);
+    },
+    /** 供 MyMaker 预览页读取当前可保存到固件的参数 */
+    getConfig() {
+      return {
+        fishCount: targetFishCount,
+        speedPct: Math.round(speedMul * 100),
+        grid: showCyberOverlay
+      };
+    },
+    /** 把已保存的固件参数回填到预览控件，让预览与烧录效果一致 */
+    setConfig(cfg = {}) {
+      if (cfg.fishCount != null) {
+        targetFishCount = clamp(parseInt(cfg.fishCount, 10) || 8, 4, 14);
+        sliderCount.value = String(targetFishCount);
+        sliderCountVal.textContent = String(targetFishCount);
+        syncFishPool();
+      }
+      if (cfg.speedPct != null) {
+        const idx = speedModes.findIndex((m) => Math.round(m.val * 100) === Number(cfg.speedPct));
+        if (idx >= 0) {
+          btnSpeed.dataset.mode = String(idx);
+          speedMul = speedModes[idx].val;
+          btnSpeed.textContent = speedModes[idx].label;
+        }
+      }
+      if (cfg.grid != null) {
+        showCyberOverlay = !!cfg.grid;
+        btnGrid.classList.toggle('active', showCyberOverlay);
+        hudEl.classList.toggle('hidden', !showCyberOverlay);
+      }
+      return this.getConfig();
+    },
+    getState() {
+      return {
+        tiltDeg: Math.round(targetTiltDeg * 10) / 10,
+        waterLevel: Math.round(waterLevel * 1000) / 1000,
+        isDraining,
+        isRefilling,
+        fishCount: fishList.length,
+        lureActive: lure.active,
+        targetFishCount,
+        theme: saverThemeId,
+        speedMul: Math.round(speedMul * 100) / 100,
+        touchMode,
+        gearVisible: !!(saverGear && saverGear.classList.contains('show')),
+        panelOpen: !!(saverPanel && saverPanel.classList.contains('show'))
+      };
+    },
+    /** 屏保隐藏设置：读取（含面板/按钮是否显示）、修改、打开 */
+    getSaverSettings() {
+      return Object.assign({}, saverCfg, {
+        panelOpen: !!(saverPanel && saverPanel.classList.contains('show')),
+        gearVisible: !!(saverGear && saverGear.classList.contains('show'))
+      });
+    },
+    setSaverSettings(cfg = {}) {
+      if (!SAVER) return this.getSaverSettings();
+      saverCfg = normalizeSaverCfg(Object.assign({}, saverCfg, cfg));
+      applySaverCfg(true);
+      return this.getSaverSettings();
+    },
+    openSaverPanel() {
+      if (!SAVER) return;
+      showGear();
+      showSaverPanel();
+    },
+    closeSaverPanel() { hideSaverPanel(); }
+  };
+
+  bindSaverEvents();
+  loadSaverCfg(); // 屏保模式先读取上次保存的设置（数量 / 颜色 / 速度 / 聚合散开），再生成鱼群
+  initPlants();
+  initStones();
+  syncFishPool();
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min((ts - lastTs) / 1000, 0.04);
+    lastTs = ts;
+    if (!paused) update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
