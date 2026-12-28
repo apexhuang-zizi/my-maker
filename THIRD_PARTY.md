@@ -8,6 +8,9 @@
 | esptool-js 0.7.1 | Apache-2.0 | 网页烧录 |
 | Arduino core for ESP32 2.0.17、ESP-IDF | LGPL-2.1、Apache-2.0 | 固件 |
 | uni-app | Apache-2.0 | 主程序 |
+| OpenCascade（@bitbybit-dev/occt 1.4.0） | LGPL-2.1（带例外）、MIT | 外壳设计的 3D 内核（`box/`），未修改，许可全文随网页放在 `box/licenses` |
+| JSTS 2.12 | EDL-1.0 或 EPL-1.0 | 外壳设计的平面计算 |
+| @tarikjabiri/dxf 2.9 | MIT | 外壳图纸 DXF |
 
 只引用了事实数据（针脚位置、顺序），没有使用其代码或图片：wokwi-boards、乐鑫开发板文档、各元件数据手册。
 只参考了思路，没有使用素材：ESP ZeroCode、Learn ESP32（learn-esp32.vercel.app）、iot-ai-id。
